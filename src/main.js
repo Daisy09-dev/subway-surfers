@@ -1438,6 +1438,24 @@ function updateHud() {
 const graphics = document.getElementById('graphics-quality');
 graphics.addEventListener('change',()=>{const high=graphics.value==='high';renderer.setPixelRatio(high?Math.min(devicePixelRatio,2):1);renderer.shadowMap.enabled=high;renderer.setSize(innerWidth,innerHeight);});
 const timer = new THREE.Timer();
+// Literal photo chaser; no obstacle spawning or collision.
+const photoDog = new THREE.Mesh(new THREE.PlaneGeometry(1.7,1.66),new THREE.MeshBasicMaterial({map:new THREE.TextureLoader().load('./assets/dog-meme.jpg'),side:THREE.DoubleSide}));
+photoDog.material.map.colorSpace=THREE.SRGBColorSpace;
+photoDog.visible=false;scene.add(photoDog);
+let dogStart=null,dogElapsed=0;
+function updatePhotoDog(dt,t){
+ if(G.state!=='playing'){photoDog.visible=false;dogStart=null;dogElapsed=0;return;}
+ if(dogStart===null)dogStart=G.pz-55;
+ const distance=G.pz-dogStart;
+ if(distance>0){photoDog.visible=true;photoDog.position.set(-4.5,0.85,dogStart);}
+ else if(dogElapsed<8){
+ dogElapsed+=dt;photoDog.visible=true;
+ photoDog.position.x+= (G.px-2.1-photoDog.position.x)*Math.min(1,dt*3);
+ photoDog.position.z+=(G.pz+2.8-photoDog.position.z)*Math.min(1,dt*4);
+ photoDog.position.y=0.95+Math.abs(Math.sin(t*11))*0.23;
+ }else photoDog.visible=false;
+ photoDog.quaternion.copy(camera.quaternion);
+}
 function frame(timestamp) {
   timer.update(timestamp);
   const dt = Math.min(timer.getDelta(), 0.05);
@@ -1455,6 +1473,7 @@ function frame(timestamp) {
   updateLiveQuiz();
   updateMultiplayer(t);
   updateCamera(dt, t);
+  updatePhotoDog(dt,t);
   updateHud();
   // Real world-space surfaces and recycled scenery replace screen-space strip scrolling.
   roadFlow.style.display='none';
