@@ -93,6 +93,30 @@ Object.assign(backdrop.style,{position:'fixed',inset:'0',backgroundSize:'cover',
 backdrop.style.transform = 'none';
 canvas.before(backdrop);
 Object.assign(canvas.style,{position:'fixed',inset:'0',background:'transparent',zIndex:'1'});
+// Perspective road flow: sample the photographic foreground as a repeating
+// ground texture, keeping the original skyline and camera stationary.
+const roadFlow = document.createElement('canvas');
+Object.assign(roadFlow.style,{position:'fixed',inset:'0',width:'100%',height:'100%',pointerEvents:'none'});
+backdrop.appendChild(roadFlow);
+const flowCtx = roadFlow.getContext('2d');
+let flowPhoto = null;
+function drawRoadFlow(distance) {
+ if (!flowPhoto || !flowCtx) return;
+ const w=Math.min(innerWidth,1600), h=Math.round(w*innerHeight/innerWidth);
+ if(roadFlow.width!==w || roadFlow.height!==h){roadFlow.width=w;roadFlow.height=h;}
+ flowCtx.clearRect(0,0,w,h);
+ const horizon=h*0.56, iw=flowPhoto.naturalWidth, ih=flowPhoto.naturalHeight;
+ for(let y=Math.ceil(horizon+8);y<h;y+=2){
+   const p=(y-horizon)/(h-horizon);
+   const depth=5/Math.max(p,0.02);
+   const phase=((depth+distance*0.16)%1+1)%1;
+   const sy=ih*(0.79+phase*0.19);
+   const half=w*0.48*p;
+   flowCtx.globalAlpha=Math.min(0.85,p*1.8);
+   flowCtx.drawImage(flowPhoto,iw*0.40,sy,iw*0.20,Math.max(1,ih*0.002),w/2-half,y,half*2,2);
+ }
+ flowCtx.globalAlpha=1;
+}
 let landscapeIndex = -1;
 function updateLandscape(score) {
  const i = Math.floor(score / 250) % landscapes.length;
@@ -104,6 +128,10 @@ function updateLandscape(score) {
  sun.intensity = i === 2 ? 0.65 : 2.3;
  backdrop.style.backgroundColor = '#' + color.toString(16).padStart(6,'0');
  backdrop.style.backgroundImage = 'url("./assets/backgrounds/' + file + '")';
+ flowPhoto=null;
+ const photo=new Image();
+ photo.onload=()=>{if(landscapeIndex===i) flowPhoto=photo;};
+ photo.src='./assets/backgrounds/'+file;
  scene.fog.color.setHex(color);
  backdrop.setAttribute('aria-label',name);
 }
@@ -1384,6 +1412,7 @@ function frame(timestamp) {
   updateMultiplayer(t);
   updateCamera(dt, t);
   updateHud();
+  drawRoadFlow(-G.pz);
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
