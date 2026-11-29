@@ -73,15 +73,41 @@ function weighted(weights) {
 // Renderer, scene, camera, lights
 // =====================================================================
 const canvas = document.getElementById('game');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 3));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 
 const SKY = 0x9fd8ff;
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(SKY);
+scene.background = null;
+const landscapes = [
+ ['01 · Coastal Sunset','coastal-sunset.jpg',0xe6a75e],
+ ['02 · Province Road','province-mud.jpg',0xb9a18a],
+ ['03 · Manila After Dark','manila-night.jpg',0x253343],
+ ['04 · Mountain Barangay','mountain-village.jpg',0x9fd8ff]
+];
+const backdrop = document.createElement('div');
+Object.assign(backdrop.style,{position:'fixed',inset:'0',backgroundSize:'cover',backgroundRepeat:'no-repeat',backgroundPosition:'50% 75%',backgroundColor:'#9fd8ff',pointerEvents:'none'});
+backdrop.style.transform = 'none';
+canvas.before(backdrop);
+Object.assign(canvas.style,{position:'fixed',inset:'0',background:'transparent',zIndex:'1'});
+let landscapeIndex = -1;
+function updateLandscape(score) {
+ const i = Math.floor(score / 250) % landscapes.length;
+ if(i === landscapeIndex) return;
+ landscapeIndex = i;
+ const [name,file,color] = landscapes[i];
+ document.getElementById('chapter-hud').textContent = name;
+ if (typeof terrainRoad !== 'undefined') terrainRoad.color.setHex([0x77736c,0x927251,0x343b43,0x99958b][i]);
+ sun.intensity = i === 2 ? 0.65 : 2.3;
+ backdrop.style.backgroundColor = '#' + color.toString(16).padStart(6,'0');
+ backdrop.style.backgroundImage = 'url("./assets/backgrounds/' + file + '")';
+ scene.fog.color.setHex(color);
+ backdrop.setAttribute('aria-label',name);
+}
+
 scene.fog = new THREE.Fog(SKY, 55, 170);
 
 const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 400);
@@ -199,32 +225,55 @@ const SLEEPERS_PER_LANE = 20;
 const sleeperGeo = new THREE.BoxGeometry(1.9, 0.1, 0.35);
 const groundGeo = new THREE.PlaneGeometry(70, TILE_LEN).rotateX(-Math.PI / 2);
 const tiles = [];
+const terrainRoad = std({map:gravelTex,color:0xb39a73,roughness:1});
+const terrainGrass = std({color:0x657747,roughness:1});
+const timber = std({color:0x806044,roughness:1});
+const roof = std({color:0x554437,roughness:1});
+const leaves = std({color:0x416238,roughness:1});
+const roofGeo = new THREE.ConeGeometry(1,1,4);
+const crownGeo = new THREE.IcosahedronGeometry(1,0);
 
 function makeTile() {
   const g = new THREE.Group();
   const ground = new THREE.Mesh(groundGeo, MAT.gravel);
   ground.receiveShadow = true;
+  ground.material = terrainGrass;
+  ground.visible = false;
+  ground.scale.x = 0.55;
   g.add(ground);
-  g.add(box(MAT.bed, LANE_W * 3 + 0.6, 0.04, TILE_LEN, 0, 0.02, 0, false));
+  const roadShadow = new THREE.Mesh(new THREE.PlaneGeometry(LANE_W * 3 + 0.6, TILE_LEN).rotateX(-Math.PI/2), new THREE.ShadowMaterial({opacity:0.28}));
+  roadShadow.receiveShadow = true;
+  roadShadow.visible = true;
+  g.add(roadShadow);
+  // Photographic road is visible through the shadow-only surface.
+  for(const side of []) {
+    for(let j=0;j<2;j++) {
+      const z=-TILE_LEN/2+8+j*18, x=side*(8+j*2);
+      g.add(box(timber,0.42,4,0.42,x,2,z));
+      const crown=new THREE.Mesh(crownGeo,leaves); crown.position.set(x,4.5,z); crown.scale.set(2,1.5,2); crown.castShadow=true; g.add(crown);
+      if(j===1){const hx=side*12; g.add(box(timber,5,2.8,4,hx,1.4,z)); const top=new THREE.Mesh(roofGeo,roof); top.rotation.y=Math.PI/4; top.scale.set(4,2,4); top.position.set(hx,3.7,z); top.castShadow=true; g.add(top);}
+    }
+  }
 
   const sleepers = new THREE.InstancedMesh(sleeperGeo, MAT.sleeper, 3 * SLEEPERS_PER_LANE);
   const m = new THREE.Matrix4();
   let i = 0;
   for (let l = 0; l < 3; l++) {
-    g.add(box(MAT.rail, 0.1, 0.14, TILE_LEN, laneX(l) - 0.72, 0.1, 0, false));
-    g.add(box(MAT.rail, 0.1, 0.14, TILE_LEN, laneX(l) + 0.72, 0.1, 0, false));
+    // Rails hidden so the photographed road remains visible.
+
     for (let k = 0; k < SLEEPERS_PER_LANE; k++) {
       m.makeTranslation(laneX(l), 0.05, -TILE_LEN / 2 + (k + 0.5) * (TILE_LEN / SLEEPERS_PER_LANE));
       sleepers.setMatrixAt(i++, m);
     }
   }
   sleepers.receiveShadow = true;
+  sleepers.visible = false;
   g.add(sleepers);
 
   const wallX = LANE_W * 1.5 + 0.9;
   for (const s of [-1, 1]) {
-    g.add(box(MAT.wall, 0.5, 1.4, TILE_LEN, s * wallX, 0.7, 0));
-    g.add(box(MAT.wallTop, 0.7, 0.15, TILE_LEN, s * wallX, 1.45, 0));
+
+
   }
 
   g.userData.buildings = [];
@@ -246,6 +295,7 @@ function randomizeBuildings(tile) {
     const w = rand(6, 11);
     const h = rand(7, 24);
     const d = rand(7, 9.5);
+    b.visible = false;
     b.material = pick(MAT.buildings);
     b.scale.set(w, h, d);
     b.position.set(b.userData.side * (6.2 + w / 2 + rand(0, 2.5)), h / 2, -TILE_LEN / 2 + b.userData.slot * 10 + 5);
@@ -405,7 +455,7 @@ function updateMultiplayer(t){
 }
 
 function updateBikeChaser(dt,t) {
-  bikeChaser.visible = G.state !== 'menu' && G.state !== 'over';
+  bikeChaser.visible = G.state === 'crashed' || ((G.state === 'playing' || G.state === 'quiz') && road.trust < 60);
   if(!bikeChaser.visible)return;
   const catching = G.state === 'crashed';
   const targetZ = G.pz + (catching ? 1.5 : 3.0);
@@ -731,11 +781,29 @@ const G = {
   nextQuizScore: 150,
   lastQuestionId: null,
 };
+const road = { trust: 70, answered: 0, correct: 0, bumps: 0, crashes: 0, route: 'standard' };
+const scenarios = [
+ {id:'yield',topic:'Emergency response',prompt:'An ambulance approaches with lights and siren. What should you do?',choices:['Race ahead','Give way when safe','Block its lane'],answer:1,explanation:'Make room safely for emergency responders.'},
+ {id:'rain',topic:'Weather hazard',prompt:'Heavy rain reduces visibility. What is the safest response?',choices:['Slow down and increase following distance','Speed up','Follow closely'],answer:0,explanation:'Reduced speed and extra space help manage wet-road hazards.'},
+ {id:'crossing',topic:'Pedestrian crossing',prompt:'A pedestrian is crossing ahead. What should you do?',choices:['Sound the horn and continue','Overtake','Yield and let them cross safely'],answer:2,explanation:'Protect vulnerable road users by yielding safely.'}
+];
+let scenarioIndex = 0;
+let activeScenario = false;
+function refreshRoute() { road.route = road.trust >= 80 ? 'safe route' : road.trust < 60 ? 'high alert' : 'standard'; }
+function missionText() { return road.correct >= 3 && road.trust >= 80 ? 'Mission complete: Safety Champion' : 'Mission: 3 correct answers + 80 trust (' + Math.min(3,road.correct) + '/3)'; }
+function roadScore() {
+  const knowledge = road.answered ? 100 * road.correct / road.answered : 0;
+  const awareness = Math.max(0, 100 - 20 * road.bumps - 40 * road.crashes);
+  return Math.round(0.5 * road.trust + 0.3 * knowledge + 0.2 * awareness);
+}
+function roadStatus() { return `RIQ ${roadScore()} · Trust ${road.trust} · ${road.route}`; }
 const obstacles = [];
 const coins = [];
 ui.best.textContent = `BEST ${G.best}`;
 
 function resetGame() {
+  scenarioIndex = 0; activeScenario = false;
+  Object.assign(road, { trust: 70, answered: 0, correct: 0, bumps: 0, crashes: 0, route: 'standard' });
   for (const o of obstacles) scene.remove(o.mesh);
   obstacles.length = 0;
   for (const c of coins) scene.remove(c.mesh);
@@ -783,7 +851,8 @@ function showQuiz() {
   G.state = 'quiz';
   roadMusic.pause();
 
-  activeQuestion = chooseQuestion(G.lastQuestionId, Math.random, selectedLevel);
+  activeScenario = G.quizCount % 2 === 0;
+  activeQuestion = activeScenario ? scenarios[scenarioIndex++ % scenarios.length] : chooseQuestion(G.lastQuestionId, Math.random, selectedLevel);
   G.lastQuestionId = activeQuestion.id;
   G.quizCount++;
   ui.quizTopic.textContent = selectedLevel.toUpperCase() + ' · ' + activeQuestion.topic;
@@ -805,9 +874,12 @@ function showQuiz() {
 }
 function answerQuiz(index) {
   if (G.state !== 'quiz' || !activeQuestion || !ui.quizNext.classList.contains('hidden')) return;
-  const result = evaluateAnswer(activeQuestion, index);
-  if (result.correct) { G.quizCorrect++; G.coins += 5; }
-  ui.quizFeedback.textContent = (result.correct ? 'Correct! +5 safety points. ' : 'Not quite. ') + result.explanation;
+  const result = activeScenario ? {correct:index === activeQuestion.answer, explanation:activeQuestion.explanation} : evaluateAnswer(activeQuestion, index);
+  road.answered++;
+  if (result.correct) { G.quizCorrect++; G.coins += 5; road.correct++; }
+  road.trust = Math.max(0, Math.min(100, road.trust + (result.correct ? 12 : -18)));
+  refreshRoute();
+  ui.quizFeedback.textContent = (result.correct ? 'Correct! +5 safety points. ' : 'Not quite. ') + result.explanation + ' · ' + roadStatus() + (road.route === 'high alert' ? ' · Enforcer alerted.' : road.route === 'safe route' ? ' · Upcoming rows have fewer hazards.' : '');
   for (const button of ui.quizChoices.children) button.disabled = true;
   ui.quizProgress.textContent = G.quizCorrect + ' / ' + G.quizCount + ' correct';
   ui.quizNext.classList.remove('hidden');
@@ -831,6 +903,8 @@ function gameOver() {
     G.best = G.score;
     saveBest(G.best);
   }
+  const finalRoad = document.getElementById('road-final');
+  if (finalRoad) finalRoad.textContent = roadStatus() + ' · ' + missionText();
   ui.finalScore.textContent = G.score;
   ui.finalCoins.textContent = G.coins;
   ui.finalBest.textContent = G.best;
@@ -851,6 +925,9 @@ function flash(opacity = 0.45) {
 function crash() {
   if (G.state !== 'playing') return;
   roadMusic.pause();
+  road.crashes++;
+  road.trust = Math.max(0, road.trust - 20);
+  refreshRoute();
   G.state = 'crashed';
   G.crashTimer = 0.9;
   G.shake = 0.6;
@@ -863,6 +940,9 @@ function stumble() {
     crash();
     return;
   }
+  road.bumps++;
+  road.trust = Math.max(0, road.trust - 10);
+  refreshRoute();
   G.stumbleTimer = 3.5;
   G.shake = 0.35;
   flash(0.3);
@@ -933,7 +1013,7 @@ function spawnRow(z) {
   let hardCount = free.filter((f) => !f).length; // lanes still occupied by long trains
   const middleBusy = !free[1];
   const r = Math.random();
-  const wanted = r < 0.38 - 0.12 * diff ? 1 : r < 0.85 ? 2 : 3;
+  const wanted = road.route === 'safe route' ? 1 : road.route === 'high alert' ? (r < 0.4 ? 2 : 3) : r < 0.38 - 0.12 * diff ? 1 : r < 0.85 ? 2 : 3;
 
   const placed = [];
   for (const lane of lanes.slice(0, wanted)) {
@@ -1192,6 +1272,8 @@ function recycle() {
 
 function animateRunner(dt, t) {
   const r = runner;
+  r.root.visible = true;
+  r.body.visible = !glb;
   r.root.position.set(G.px, G.py, G.pz);
   const rolling = G.rollTimer > 0;
   const k = damp(18, dt);
@@ -1244,20 +1326,21 @@ function animateRunner(dt, t) {
 }
 
 function updateCamera(dt, t) {
-  const tx = G.px * 0.8;
-  const ty = 5.1 + G.py * 0.6;
+  const tx = G.px * 0.85;
+  const ty = 2.45 + G.py * 0.35;
   camera.position.x += (tx - camera.position.x) * damp(8, dt);
   camera.position.y += (ty - camera.position.y) * damp(6, dt);
-  camera.position.z = G.pz + 10.2;
+  camera.position.z = G.pz + 8.8;
   if (G.shake > 0) {
     G.shake = Math.max(0, G.shake - dt);
     camera.position.x += (Math.random() - 0.5) * G.shake;
     camera.position.y += (Math.random() - 0.5) * G.shake;
   }
-  tmpLook.set(G.px * 0.85, 1.6 + G.py * 0.5, G.pz - 7);
+  tmpLook.set(camera.position.x, camera.position.y - 1.35, G.pz - 12);
+  backdrop.style.backgroundPosition = `${50 - camera.position.x * 0.8}% 50%`;
   camera.lookAt(tmpLook);
   const portraitBoost = camera.aspect < 1 ? (1 - camera.aspect) * 30 : 0; // wider view on phones
-  const fov = 62 + portraitBoost + (G.speed - CONFIG.startSpeed) * 0.35;
+  const fov = 58 + portraitBoost;
   if (Math.abs(camera.fov - fov) > 0.05) {
     camera.fov = fov;
     camera.updateProjectionMatrix();
@@ -1269,10 +1352,19 @@ function updateCamera(dt, t) {
 let lastScore = -1;
 let lastCoins = -1;
 function updateHud() {
+  updateLandscape(G.score);
+
+  const hud = document.getElementById('road-hud');
+  const status = roadStatus();
+  document.getElementById('mission-hud').textContent = missionText();
+  document.getElementById('trust-meter').value = road.trust;
+  if (hud && hud.textContent !== status) hud.textContent = status;
   if (G.score !== lastScore) ui.score.textContent = (lastScore = G.score);
   if (G.coins !== lastCoins) ui.coins.textContent = (lastCoins = G.coins);
 }
 
+const graphics = document.getElementById('graphics-quality');
+graphics.addEventListener('change',()=>{const high=graphics.value==='high';renderer.setPixelRatio(high?Math.min(devicePixelRatio,2):1);renderer.shadowMap.enabled=high;renderer.setSize(innerWidth,innerHeight);});
 const timer = new THREE.Timer();
 function frame(timestamp) {
   timer.update(timestamp);
