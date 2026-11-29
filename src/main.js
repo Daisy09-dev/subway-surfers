@@ -732,6 +732,15 @@ const G = {
   lastQuestionId: null,
 };
 const road = { trust: 70, answered: 0, correct: 0, bumps: 0, crashes: 0, route: 'standard' };
+const scenarios = [
+ {id:'yield',topic:'Emergency response',prompt:'An ambulance approaches with lights and siren. What should you do?',choices:['Race ahead','Give way when safe','Block its lane'],answer:1,explanation:'Make room safely for emergency responders.'},
+ {id:'rain',topic:'Weather hazard',prompt:'Heavy rain reduces visibility. What is the safest response?',choices:['Slow down and increase following distance','Speed up','Follow closely'],answer:0,explanation:'Reduced speed and extra space help manage wet-road hazards.'},
+ {id:'crossing',topic:'Pedestrian crossing',prompt:'A pedestrian is crossing ahead. What should you do?',choices:['Sound the horn and continue','Overtake','Yield and let them cross safely'],answer:2,explanation:'Protect vulnerable road users by yielding safely.'}
+];
+let scenarioIndex = 0;
+let activeScenario = false;
+function refreshRoute() { road.route = road.trust >= 80 ? 'safe route' : road.trust < 60 ? 'high alert' : 'standard'; }
+function missionText() { return road.correct >= 3 && road.trust >= 80 ? 'Mission complete: Safety Champion' : 'Mission: 3 correct answers + 80 trust (' + Math.min(3,road.correct) + '/3)'; }
 function roadScore() {
   const knowledge = road.answered ? 100 * road.correct / road.answered : 0;
   const awareness = Math.max(0, 100 - 20 * road.bumps - 40 * road.crashes);
@@ -743,6 +752,7 @@ const coins = [];
 ui.best.textContent = `BEST ${G.best}`;
 
 function resetGame() {
+  scenarioIndex = 0; activeScenario = false;
   Object.assign(road, { trust: 70, answered: 0, correct: 0, bumps: 0, crashes: 0, route: 'standard' });
   for (const o of obstacles) scene.remove(o.mesh);
   obstacles.length = 0;
@@ -791,7 +801,8 @@ function showQuiz() {
   G.state = 'quiz';
   roadMusic.pause();
 
-  activeQuestion = chooseQuestion(G.lastQuestionId, Math.random, selectedLevel);
+  activeScenario = G.quizCount % 2 === 0;
+  activeQuestion = activeScenario ? scenarios[scenarioIndex++ % scenarios.length] : chooseQuestion(G.lastQuestionId, Math.random, selectedLevel);
   G.lastQuestionId = activeQuestion.id;
   G.quizCount++;
   ui.quizTopic.textContent = selectedLevel.toUpperCase() + ' · ' + activeQuestion.topic;
@@ -813,11 +824,11 @@ function showQuiz() {
 }
 function answerQuiz(index) {
   if (G.state !== 'quiz' || !activeQuestion || !ui.quizNext.classList.contains('hidden')) return;
-  const result = evaluateAnswer(activeQuestion, index);
+  const result = activeScenario ? {correct:index === activeQuestion.answer, explanation:activeQuestion.explanation} : evaluateAnswer(activeQuestion, index);
   road.answered++;
   if (result.correct) { G.quizCorrect++; G.coins += 5; road.correct++; }
   road.trust = Math.max(0, Math.min(100, road.trust + (result.correct ? 12 : -18)));
-  road.route = road.trust >= 80 ? 'safe route' : road.trust < 60 ? 'high alert' : 'standard';
+  refreshRoute();
   ui.quizFeedback.textContent = (result.correct ? 'Correct! +5 safety points. ' : 'Not quite. ') + result.explanation + ' · ' + roadStatus() + (road.route === 'high alert' ? ' · Enforcer alerted.' : road.route === 'safe route' ? ' · Upcoming rows have fewer hazards.' : '');
   for (const button of ui.quizChoices.children) button.disabled = true;
   ui.quizProgress.textContent = G.quizCorrect + ' / ' + G.quizCount + ' correct';
@@ -843,7 +854,7 @@ function gameOver() {
     saveBest(G.best);
   }
   const finalRoad = document.getElementById('road-final');
-  if (finalRoad) finalRoad.textContent = roadStatus();
+  if (finalRoad) finalRoad.textContent = roadStatus() + ' · ' + missionText();
   ui.finalScore.textContent = G.score;
   ui.finalCoins.textContent = G.coins;
   ui.finalBest.textContent = G.best;
@@ -866,6 +877,7 @@ function crash() {
   roadMusic.pause();
   road.crashes++;
   road.trust = Math.max(0, road.trust - 20);
+  refreshRoute();
   G.state = 'crashed';
   G.crashTimer = 0.9;
   G.shake = 0.6;
@@ -880,7 +892,7 @@ function stumble() {
   }
   road.bumps++;
   road.trust = Math.max(0, road.trust - 10);
-  road.route = road.trust < 60 ? 'high alert' : 'standard';
+  refreshRoute();
   G.stumbleTimer = 3.5;
   G.shake = 0.35;
   flash(0.3);
@@ -1288,7 +1300,8 @@ let lastScore = -1;
 let lastCoins = -1;
 function updateHud() {
   const hud = document.getElementById('road-hud');
-  if (hud && hud.textContent !== roadStatus()) hud.textContent = roadStatus();
+  const status = roadStatus() + ' · ' + missionText();
+  if (hud && hud.textContent !== status) hud.textContent = status;
   if (G.score !== lastScore) ui.score.textContent = (lastScore = G.score);
   if (G.coins !== lastCoins) ui.coins.textContent = (lastCoins = G.coins);
 }
