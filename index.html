@@ -121,6 +121,14 @@ html,body{background:#182820;color:#f5ebd9}
 .title{letter-spacing:.04em;line-height:1}
 .subtitle{font-weight:400;max-width:32rem}
 .room-panel{gap:6px}
+#quiz-overlay{position:fixed;inset:75px 12px auto auto;width:min(340px,43vw);height:auto;padding:0;background:none;pointer-events:none;overflow:visible;display:block;z-index:20}
+#quiz-overlay .quiz-panel{width:100%;padding:12px;background:#171b20ed;border:1px solid #ffc94e;border-radius:14px;pointer-events:auto;box-shadow:0 4px 18px #0006}
+#quiz-overlay h2{font-size:16px;margin:5px 0 8px;color:white}
+#quiz-overlay .quiz-choices{gap:4px}
+#quiz-overlay .quiz-choice{font-size:13px;padding:7px;background:#30343a;border-color:#555}
+#quiz-overlay .quiz-feedback{min-height:0;margin:4px 0 0;font-size:12px}
+#quiz-progress{color:#ffc94e;font-weight:bold}
+@media(max-width:600px){#quiz-overlay{top:65px;width:min(250px,48vw)}#quiz-overlay .quiz-panel{padding:7px}#quiz-overlay h2{font-size:13px}#quiz-overlay .quiz-choice{font-size:11px;padding:5px}#quiz-overlay video{max-height:65px!important}}
 </style>
   <script type="importmap">
     {
@@ -175,7 +183,7 @@ html,body{background:#182820;color:#f5ebd9}
     <button class="btn" id="again-btn">Play again</button>
   </div>
 
-  <div class="overlay hidden" id="quiz-overlay" role="dialog" aria-modal="true" aria-labelledby="quiz-question">
+  <div class="overlay hidden" id="quiz-overlay" role="region" aria-labelledby="quiz-question">
     <section class="quiz-panel">
       <div class="topic" id="quiz-topic">Road safety checkpoint</div>
       <p id="quiz-progress"></p>
