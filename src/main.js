@@ -1377,7 +1377,7 @@ function animateRunner(dt, t) {
 
 function updateCamera(dt, t) {
   const tx = G.px * 0.85;
-  const ty = 0.78 + G.py * 0.35;
+  const ty = 1.05 + G.py * 0.35;
   camera.position.x += (tx - camera.position.x) * damp(8, dt);
   camera.position.y += (ty - camera.position.y) * damp(6, dt);
   camera.position.z = G.pz + 8.8;
