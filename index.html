@@ -97,6 +97,7 @@
     .music-controls input { width:75px;accent-color:#38bdf8; }
     .music-controls label {font-size:12px;}
 
+  #road-hud {position:fixed;top:72px;left:12px;z-index:2;background:#102338e8;color:#fff;padding:8px 12px;border-radius:10px;font-size:13px;pointer-events:none;}
   </style>
   <script type="importmap">
     {
@@ -118,11 +119,12 @@
     </div>
   </div>
 
+  <div id="road-hud" aria-label="Road intelligence and trust"></div>
   <div id="flash"></div>
 
   <div class="overlay" id="menu">
     <div class="title">ROAD<br />RUSH</div>
-    <p class="subtitle">Dodge obstacles and test your road-safety knowledge at quiz checkpoints.</p>
+    <p class="subtitle">RUN. THINK. SURVIVE. Your road safety choices change the hazards ahead.</p>
     <div class="keys">
       <b>← → / A D</b><span>Swipe left / right to change lanes</span>
       <b>↑ / W / Space</b><span>Swipe up to jump</span>
@@ -143,6 +145,7 @@
   <div class="overlay hidden" id="over">
     <div class="title" style="font-size: clamp(34px, 7vw, 64px)">RUN OVER!</div>
     <div id="new-best" class="new-best hidden">NEW BEST!</div>
+    <div class="stat" id="road-final"></div>
     <div class="stat">Score <span id="final-score">0</span></div>
     <div class="stat">Coins <span id="final-coins">0</span></div>
     <div class="stat" style="font-size:16px">Best <span id="final-best">0</span></div>
