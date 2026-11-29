@@ -90,8 +90,9 @@ const landscapes = [
  ['Golden street','golden-street.jpg',0xe6a75e]
 ];
 const backdrop = document.createElement('div');
-Object.assign(backdrop.style,{position:'fixed',inset:'0',backgroundSize:'cover',backgroundPosition:'center 58%',backgroundColor:'#9fd8ff',pointerEvents:'none'});
+Object.assign(backdrop.style,{position:'fixed',inset:'0',backgroundSize:'cover',backgroundPosition:'center bottom',backgroundColor:'#9fd8ff',pointerEvents:'none'});
 canvas.before(backdrop);
+Object.assign(canvas.style,{position:'fixed',inset:'0',background:'transparent'});
 let landscapeIndex = -1;
 function updateLandscape(score) {
  const i = Math.floor(score / 250) % landscapes.length;
@@ -226,28 +227,31 @@ function makeTile() {
   const g = new THREE.Group();
   const ground = new THREE.Mesh(groundGeo, MAT.gravel);
   ground.receiveShadow = true;
-  ground.scale.x = 0.18;
+  ground.visible = false;
   g.add(ground);
-  g.add(box(MAT.bed, LANE_W * 3 + 0.6, 0.04, TILE_LEN, 0, 0.02, 0, false));
+  const roadShadow = new THREE.Mesh(new THREE.PlaneGeometry(LANE_W * 3 + 0.6, TILE_LEN).rotateX(-Math.PI/2), new THREE.ShadowMaterial({opacity:0.28}));
+  roadShadow.receiveShadow = true;
+  g.add(roadShadow);
 
   const sleepers = new THREE.InstancedMesh(sleeperGeo, MAT.sleeper, 3 * SLEEPERS_PER_LANE);
   const m = new THREE.Matrix4();
   let i = 0;
   for (let l = 0; l < 3; l++) {
-    g.add(box(MAT.rail, 0.1, 0.14, TILE_LEN, laneX(l) - 0.72, 0.1, 0, false));
-    g.add(box(MAT.rail, 0.1, 0.14, TILE_LEN, laneX(l) + 0.72, 0.1, 0, false));
+    // Rails hidden so the photographed road remains visible.
+
     for (let k = 0; k < SLEEPERS_PER_LANE; k++) {
       m.makeTranslation(laneX(l), 0.05, -TILE_LEN / 2 + (k + 0.5) * (TILE_LEN / SLEEPERS_PER_LANE));
       sleepers.setMatrixAt(i++, m);
     }
   }
   sleepers.receiveShadow = true;
+  sleepers.visible = false;
   g.add(sleepers);
 
   const wallX = LANE_W * 1.5 + 0.9;
   for (const s of [-1, 1]) {
-    g.add(box(MAT.wall, 0.5, 1.4, TILE_LEN, s * wallX, 0.7, 0));
-    g.add(box(MAT.wallTop, 0.7, 0.15, TILE_LEN, s * wallX, 1.45, 0));
+
+
   }
 
   g.userData.buildings = [];
@@ -1298,17 +1302,17 @@ function animateRunner(dt, t) {
 }
 
 function updateCamera(dt, t) {
-  const tx = G.px * 0.8;
-  const ty = 5.1 + G.py * 0.6;
+  const tx = G.px * 0.25;
+  const ty = 2.9 + G.py * 0.35;
   camera.position.x += (tx - camera.position.x) * damp(8, dt);
   camera.position.y += (ty - camera.position.y) * damp(6, dt);
-  camera.position.z = G.pz + 10.2;
+  camera.position.z = G.pz + 7.8;
   if (G.shake > 0) {
     G.shake = Math.max(0, G.shake - dt);
     camera.position.x += (Math.random() - 0.5) * G.shake;
     camera.position.y += (Math.random() - 0.5) * G.shake;
   }
-  tmpLook.set(G.px * 0.85, 1.6 + G.py * 0.5, G.pz - 7);
+  tmpLook.set(G.px * 0.25, 2.2 + G.py * 0.25, G.pz - 12);
   camera.lookAt(tmpLook);
   const portraitBoost = camera.aspect < 1 ? (1 - camera.aspect) * 30 : 0; // wider view on phones
   const fov = 62 + portraitBoost + (G.speed - CONFIG.startSpeed) * 0.35;
