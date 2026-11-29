@@ -91,6 +91,7 @@ const landscapes = [
 ];
 const backdrop = document.createElement('div');
 Object.assign(backdrop.style,{position:'fixed',inset:'0',backgroundSize:'cover',backgroundPosition:'center bottom',backgroundColor:'#9fd8ff',pointerEvents:'none'});
+backdrop.style.willChange = 'transform';
 canvas.before(backdrop);
 Object.assign(canvas.style,{position:'fixed',inset:'0',background:'transparent'});
 let landscapeIndex = -1;
@@ -1328,6 +1329,13 @@ let lastScore = -1;
 let lastCoins = -1;
 function updateHud() {
   updateLandscape(G.score);
+  // Repeated forward perspective motion around the road's vanishing point.
+  const travel = Math.max(0, -G.pz);
+  const phase = (travel % 90) / 90;
+  const zoom = 1.06 + phase * 0.32;
+  backdrop.style.transformOrigin = '50% 48%';
+  backdrop.style.transform = 'scale(' + zoom + ')';
+  backdrop.style.backgroundPosition = 'center bottom';
   const hud = document.getElementById('road-hud');
   const status = roadStatus() + ' · ' + missionText();
   if (hud && hud.textContent !== status) hud.textContent = status;
