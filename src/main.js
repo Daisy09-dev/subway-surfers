@@ -916,7 +916,7 @@ memeVideo.volume = 0.85;
 let memeActive = false;
 memeVideo.playsInline = true;
 memeVideo.preload = 'metadata';
-memeVideo.style.cssText = 'width:100%;max-height:110px;object-fit:contain;border-radius:8px';
+memeVideo.style.cssText = 'width:100%;max-height:48px;object-fit:contain;border-radius:8px';
 ui.quizQuestion.before(memeVideo);
 memeVideo.addEventListener('click',()=>{memeVideo.muted=false;roadMusic.pause();memeVideo.play().catch(()=>roadMusic.resume());});
 function closeLiveQuiz(){
@@ -1139,7 +1139,7 @@ function updateRoadHazards(dt,prevPz){
  h.hit=true;
  if(G.py>(h.kind==='lamp'?1.2:.42))continue;
  if(h.power){h.mesh.visible=false;if(h.power==='shield'){shield=Math.min(3,shield+1);road.trust=Math.min(100,road.trust+5);}else if(activeQuestion){gateOpen=true;gateMat.color.setHex(0xffd33d);closeLiveQuiz();}else{blast=Math.min(3,blast+1);}beep(880,.2,'sine',.05,1.5);refreshRoute();continue;}
- road.trust=Math.max(0,road.trust-8);road.bumps++;refreshRoute();
+ road.trust=Math.max(0,road.trust-8);road.bumps++;summonHazardMeme();refreshRoute();
  G.speed=Math.max(CONFIG.startSpeed*.65,G.speed*(h.kind==='puddle'?.72:.82));G.shake=.16;
  }
  }
@@ -1483,8 +1483,14 @@ const encounterTextures=encounterFiles.map(f=>{const t=new THREE.TextureLoader()
 const photoDog=new THREE.Mesh(new THREE.PlaneGeometry(1.8,2.45),new THREE.MeshBasicMaterial({map:encounterTextures[0],side:THREE.DoubleSide}));
 scene.add(photoDog);photoDog.visible=false;
 let encounterIndex=0, encounterZ=null, encounterPhase='waiting', wrongCount=0;
-function resetEncounter(){encounterIndex=0;encounterZ=null;encounterPhase='waiting';wrongCount=0;photoDog.visible=false;}
+const extraMemes=[];
+function clearExtraMemes(){for(const m of extraMemes){scene.remove(m);m.material.dispose();}extraMemes.length=0;}
+function summonHazardMeme(){if(G.state!=='playing')return;if(!activeQuestion){encounterPhase='chasing';encounterZ=G.pz;showQuiz();}if(extraMemes.length>=4)return;const m=new THREE.Mesh(photoDog.geometry,new THREE.MeshBasicMaterial({map:encounterTextures[(encounterIndex+extraMemes.length+1)%encounterTextures.length],side:THREE.DoubleSide}));m.position.set(G.px+(extraMemes.length%2?3:-3),1.225,G.pz+2);scene.add(m);extraMemes.push(m);}
+function resetEncounter(){clearExtraMemes();encounterIndex=0;encounterZ=null;encounterPhase='waiting';wrongCount=0;photoDog.visible=false;}
 function updatePhotoDog(dt,t){
+ if(!activeQuestion||G.state!=='playing')clearExtraMemes();
+ for(let i=0;i<extraMemes.length;i++){const m=extraMemes[i],side=i%2?1:-1;m.position.x+=(G.px+side*(2.4+Math.floor(i/2)*1.6)-m.position.x)*Math.min(1,dt*4);m.position.z=G.pz+1.2+Math.floor(i/2)*.8;m.position.y=1.225+Math.abs(Math.sin(t*11+i))*.22;m.quaternion.copy(camera.quaternion);const im=m.material.map.image;if(im?.width&&im?.height)m.scale.x=im.width/im.height*2.45/1.8;}
+
  if(G.state!=='playing'){photoDog.visible=false;return;}
  if(encounterZ===null){encounterZ=G.pz-55;encounterPhase='waiting';wrongCount=0;photoDog.material.map=encounterTextures[encounterIndex%5];photoDog.material.needsUpdate=true;}
  const side=encounterIndex%2===0?-1:1;
@@ -1546,7 +1552,7 @@ function frame(timestamp) {
     tile.matrixWorldNeedsUpdate=true;
   }
   const shifted=[];
-  for(const obj of [...coins.map(c=>c.mesh),...roadHazards.map(h=>h.mesh),quizGate,photoDog]){
+  for(const obj of [...coins.map(c=>c.mesh),...roadHazards.map(h=>h.mesh),quizGate,photoDog,...extraMemes]){
     shifted.push([obj,obj.position.y]);obj.position.y+=samples(obj.position.z);
   }
   renderer.render(scene,camera);
