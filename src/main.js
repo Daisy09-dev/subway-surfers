@@ -73,7 +73,7 @@ function weighted(weights) {
 // Renderer, scene, camera, lights
 // =====================================================================
 const canvas = document.getElementById('game');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
@@ -81,7 +81,29 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 
 const SKY = 0x9fd8ff;
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(SKY);
+scene.background = null;
+const landscapes = [
+ ['Sunset rice fields','sunset-fields.jpg',0xd59a55],
+ ['Mountain barangay','mountain-barangay.jpg',0x9fd8ff],
+ ['Rural village','rural-village.jpg',0xc8ae83],
+ ['Night alley','night-alley.jpg',0x252b35],
+ ['Golden street','golden-street.jpg',0xe6a75e]
+];
+const backdrop = document.createElement('div');
+Object.assign(backdrop.style,{position:'fixed',inset:'0',backgroundSize:'cover',backgroundPosition:'center 58%',backgroundColor:'#9fd8ff',pointerEvents:'none'});
+canvas.before(backdrop);
+let landscapeIndex = -1;
+function updateLandscape(score) {
+ const i = Math.floor(score / 250) % landscapes.length;
+ if(i === landscapeIndex) return;
+ landscapeIndex = i;
+ const [name,file,color] = landscapes[i];
+ backdrop.style.backgroundColor = '#' + color.toString(16).padStart(6,'0');
+ backdrop.style.backgroundImage = 'url("./assets/backgrounds/' + file + '")';
+ scene.fog.color.setHex(color);
+ backdrop.setAttribute('aria-label',name);
+}
+
 scene.fog = new THREE.Fog(SKY, 55, 170);
 
 const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 400);
@@ -204,6 +226,7 @@ function makeTile() {
   const g = new THREE.Group();
   const ground = new THREE.Mesh(groundGeo, MAT.gravel);
   ground.receiveShadow = true;
+  ground.scale.x = 0.18;
   g.add(ground);
   g.add(box(MAT.bed, LANE_W * 3 + 0.6, 0.04, TILE_LEN, 0, 0.02, 0, false));
 
@@ -246,6 +269,7 @@ function randomizeBuildings(tile) {
     const w = rand(6, 11);
     const h = rand(7, 24);
     const d = rand(7, 9.5);
+    b.visible = false;
     b.material = pick(MAT.buildings);
     b.scale.set(w, h, d);
     b.position.set(b.userData.side * (6.2 + w / 2 + rand(0, 2.5)), h / 2, -TILE_LEN / 2 + b.userData.slot * 10 + 5);
@@ -1299,6 +1323,7 @@ function updateCamera(dt, t) {
 let lastScore = -1;
 let lastCoins = -1;
 function updateHud() {
+  updateLandscape(G.score);
   const hud = document.getElementById('road-hud');
   const status = roadStatus() + ' · ' + missionText();
   if (hud && hud.textContent !== status) hud.textContent = status;
