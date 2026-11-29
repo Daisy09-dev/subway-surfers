@@ -1327,20 +1327,20 @@ function animateRunner(dt, t) {
 
 function updateCamera(dt, t) {
   const tx = G.px * 0.85;
-  const ty = 2.25 + G.py * 0.45;
+  const ty = 2.45 + G.py * 0.35;
   camera.position.x += (tx - camera.position.x) * damp(8, dt);
   camera.position.y += (ty - camera.position.y) * damp(6, dt);
-  camera.position.z = G.pz + 7.5;
+  camera.position.z = G.pz + 8.8;
   if (G.shake > 0) {
     G.shake = Math.max(0, G.shake - dt);
     camera.position.x += (Math.random() - 0.5) * G.shake;
     camera.position.y += (Math.random() - 0.5) * G.shake;
   }
-  tmpLook.set(G.px, 2.05 + G.py * 0.45, G.pz - 12);
-  backdrop.style.backgroundPosition = `${50 - camera.position.x * 1.5}% ${75 + Math.sin(-G.pz * 0.035) * 1.2}%`;
+  tmpLook.set(camera.position.x, camera.position.y - 1.35, G.pz - 12);
+  backdrop.style.backgroundPosition = `${50 - camera.position.x * 0.8}% 50%`;
   camera.lookAt(tmpLook);
   const portraitBoost = camera.aspect < 1 ? (1 - camera.aspect) * 30 : 0; // wider view on phones
-  const fov = 64 + portraitBoost;
+  const fov = 58 + portraitBoost;
   if (Math.abs(camera.fov - fov) > 0.05) {
     camera.fov = fov;
     camera.updateProjectionMatrix();
