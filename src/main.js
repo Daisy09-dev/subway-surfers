@@ -405,7 +405,7 @@ function updateMultiplayer(t){
 }
 
 function updateBikeChaser(dt,t) {
-  bikeChaser.visible = G.state !== 'menu' && G.state !== 'over';
+  bikeChaser.visible = G.state === 'crashed' || ((G.state === 'playing' || G.state === 'quiz') && road.trust < 60);
   if(!bikeChaser.visible)return;
   const catching = G.state === 'crashed';
   const targetZ = G.pz + (catching ? 1.5 : 3.0);
@@ -731,11 +731,19 @@ const G = {
   nextQuizScore: 150,
   lastQuestionId: null,
 };
+const road = { trust: 70, answered: 0, correct: 0, bumps: 0, crashes: 0, route: 'standard' };
+function roadScore() {
+  const knowledge = road.answered ? 100 * road.correct / road.answered : 0;
+  const awareness = Math.max(0, 100 - 20 * road.bumps - 40 * road.crashes);
+  return Math.round(0.5 * road.trust + 0.3 * knowledge + 0.2 * awareness);
+}
+function roadStatus() { return `RIQ ${roadScore()} · Trust ${road.trust} · ${road.route}`; }
 const obstacles = [];
 const coins = [];
 ui.best.textContent = `BEST ${G.best}`;
 
 function resetGame() {
+  Object.assign(road, { trust: 70, answered: 0, correct: 0, bumps: 0, crashes: 0, route: 'standard' });
   for (const o of obstacles) scene.remove(o.mesh);
   obstacles.length = 0;
   for (const c of coins) scene.remove(c.mesh);
@@ -806,8 +814,11 @@ function showQuiz() {
 function answerQuiz(index) {
   if (G.state !== 'quiz' || !activeQuestion || !ui.quizNext.classList.contains('hidden')) return;
   const result = evaluateAnswer(activeQuestion, index);
-  if (result.correct) { G.quizCorrect++; G.coins += 5; }
-  ui.quizFeedback.textContent = (result.correct ? 'Correct! +5 safety points. ' : 'Not quite. ') + result.explanation;
+  road.answered++;
+  if (result.correct) { G.quizCorrect++; G.coins += 5; road.correct++; }
+  road.trust = Math.max(0, Math.min(100, road.trust + (result.correct ? 12 : -18)));
+  road.route = road.trust >= 80 ? 'safe route' : road.trust < 60 ? 'high alert' : 'standard';
+  ui.quizFeedback.textContent = (result.correct ? 'Correct! +5 safety points. ' : 'Not quite. ') + result.explanation + ' · ' + roadStatus() + (road.route === 'high alert' ? ' · Enforcer alerted.' : road.route === 'safe route' ? ' · Upcoming rows have fewer hazards.' : '');
   for (const button of ui.quizChoices.children) button.disabled = true;
   ui.quizProgress.textContent = G.quizCorrect + ' / ' + G.quizCount + ' correct';
   ui.quizNext.classList.remove('hidden');
@@ -831,6 +842,8 @@ function gameOver() {
     G.best = G.score;
     saveBest(G.best);
   }
+  const finalRoad = document.getElementById('road-final');
+  if (finalRoad) finalRoad.textContent = roadStatus();
   ui.finalScore.textContent = G.score;
   ui.finalCoins.textContent = G.coins;
   ui.finalBest.textContent = G.best;
@@ -851,6 +864,8 @@ function flash(opacity = 0.45) {
 function crash() {
   if (G.state !== 'playing') return;
   roadMusic.pause();
+  road.crashes++;
+  road.trust = Math.max(0, road.trust - 20);
   G.state = 'crashed';
   G.crashTimer = 0.9;
   G.shake = 0.6;
@@ -863,6 +878,9 @@ function stumble() {
     crash();
     return;
   }
+  road.bumps++;
+  road.trust = Math.max(0, road.trust - 10);
+  road.route = road.trust < 60 ? 'high alert' : 'standard';
   G.stumbleTimer = 3.5;
   G.shake = 0.35;
   flash(0.3);
@@ -933,7 +951,7 @@ function spawnRow(z) {
   let hardCount = free.filter((f) => !f).length; // lanes still occupied by long trains
   const middleBusy = !free[1];
   const r = Math.random();
-  const wanted = r < 0.38 - 0.12 * diff ? 1 : r < 0.85 ? 2 : 3;
+  const wanted = road.route === 'safe route' ? 1 : road.route === 'high alert' ? (r < 0.4 ? 2 : 3) : r < 0.38 - 0.12 * diff ? 1 : r < 0.85 ? 2 : 3;
 
   const placed = [];
   for (const lane of lanes.slice(0, wanted)) {
@@ -1269,6 +1287,8 @@ function updateCamera(dt, t) {
 let lastScore = -1;
 let lastCoins = -1;
 function updateHud() {
+  const hud = document.getElementById('road-hud');
+  if (hud && hud.textContent !== roadStatus()) hud.textContent = roadStatus();
   if (G.score !== lastScore) ui.score.textContent = (lastScore = G.score);
   if (G.coins !== lastCoins) ui.coins.textContent = (lastCoins = G.coins);
 }
