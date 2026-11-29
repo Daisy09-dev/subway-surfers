@@ -853,6 +853,7 @@ ui.best.textContent = `BEST ${G.best}`;
 
 function resetGame() {
   resetEncounter();
+  shield=0;blast=0;gateZ=null;gateOpen=false;quizGate.visible=false;
   for(const h of roadHazards)scene.remove(h.mesh);
   roadHazards.length=0;
   scenarioIndex = 0; activeScenario = false;
@@ -897,6 +898,14 @@ function startGame() {
 
 
 // Live checkpoint: gameplay and music continue.
+let shield=0, blast=0, gateZ=null, gateOpen=false;
+const quizGate=new THREE.Group();
+const gateMat=new THREE.MeshStandardMaterial({color:0xffb52c,emissive:0x996000});
+for(const x of [-LANE_W*1.45,LANE_W*1.45]){const p=new THREE.Mesh(new THREE.BoxGeometry(.22,3.4,.3),gateMat);p.position.set(x,1.7,0);quizGate.add(p);}
+const gateBar=new THREE.Mesh(new THREE.BoxGeometry(LANE_W*2.9,.42,.3),gateMat);gateBar.position.y=1.2;quizGate.add(gateBar);
+const gateSign=document.createElement('canvas');gateSign.width=1024;gateSign.height=128;const gc=gateSign.getContext('2d');gc.fillStyle='#17242a';gc.fillRect(0,0,1024,128);gc.fillStyle='#ffdc69';gc.font='bold 56px sans-serif';gc.textAlign='center';gc.fillText('ANSWER TO PASS',512,84);
+const sign=new THREE.Mesh(new THREE.PlaneGeometry(LANE_W*2.9,.7),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(gateSign),side:THREE.DoubleSide}));sign.position.y=3.2;quizGate.add(sign);scene.add(quizGate);quizGate.visible=false;
+const powerHud=document.createElement('div');powerHud.style.cssText='position:fixed;left:12px;top:120px;z-index:20;color:white;background:#17242acc;padding:8px 12px;border-radius:12px;pointer-events:none';document.body.append(powerHud);
 let activeQuestion = null;
 let quizDeadline = 0;
 const memeVideo = document.createElement('video');
@@ -924,6 +933,7 @@ function showQuiz(){
   G.lastQuestionId = activeQuestion.id;
   G.quizCount++;
   quizDeadline = performance.now()+10000;
+  gateZ=G.pz-Math.max(45,G.speed*7);gateOpen=false;quizGate.position.set(0,0,gateZ);quizGate.visible=true;gateBar.position.y=1.2;gateMat.color.setHex(0xffb52c);
   ui.quizTopic.textContent = 'ROAD CHALLENGE';
   ui.quizQuestion.textContent = activeQuestion.prompt;
   ui.quizFeedback.textContent = '';
@@ -945,11 +955,20 @@ function showQuiz(){
   updateLiveQuiz();
 }
 function updateLiveQuiz(){
+  if(gateZ!==null){
+    quizGate.visible=G.state==='playing';
+    if(gateOpen)gateBar.position.y=Math.min(3.7,gateBar.position.y+.12);
+    if(G.pz<gateZ-5){quizGate.visible=false;gateZ=null;}
+  }
+  powerHud.textContent='Shield: '+shield+' · Meme blast: '+blast;
   if(!activeQuestion)return;
   if(G.state!=='playing'){closeLiveQuiz();return;}
   const remaining=Math.max(0,Math.ceil((quizDeadline-performance.now())/1000));
   ui.quizProgress.textContent=remaining+'s remaining';
-  if(!remaining){road.answered++;road.trust=Math.max(0,road.trust-18);refreshRoute();road.crashes++;gameOver();}
+  if(!remaining||(gateZ!==null&&G.pz<=gateZ+1)){
+    if(shield>0){shield--;gateOpen=true;gateMat.color.setHex(0x42d9ff);closeLiveQuiz();return;}
+    road.answered++;road.trust=Math.max(0,road.trust-18);refreshRoute();road.crashes++;gameOver();quizGate.visible=false;
+  }
 }
 function answerQuiz(index){
   if(G.state!=='playing'||!activeQuestion||performance.now()>=quizDeadline)return;
@@ -958,7 +977,7 @@ function answerQuiz(index){
   const result=activeScenario?{correct:index===activeQuestion.answer}:evaluateAnswer(activeQuestion,index);
   if(result.correct){
     road.answered++;road.correct++;G.quizCorrect++;G.coins+=5;
-    road.trust=Math.min(100,road.trust+12);refreshRoute();closeLiveQuiz();
+    road.trust=Math.min(100,road.trust+12);refreshRoute();gateOpen=true;gateMat.color.setHex(0x40e68b);closeLiveQuiz();
   }else{
     road.trust=Math.max(0,road.trust-18);refreshRoute();
     wrongCount++;button.disabled=true;ui.quizFeedback.textContent='Getting closer! Try again.';
@@ -1093,7 +1112,7 @@ function spawnRow(z) {
  const m=add(new THREE.CylinderGeometry(0.32,0.32,LANE_W*0.9,16),hazardMat(0x393939),0,0,0);m.rotation.z=Math.PI/2;
  for(let x=-LANE_W*.35;x<LANE_W*.4;x+=.45){const stripe=add(new THREE.BoxGeometry(.19,.04,.35),hazardMat(0xe6b32d),x,.32,0);}
  }else if(kind==='puddle'){
- const m=add(new THREE.CircleGeometry(1,32),hazardMat(0x405c70,.12),0,.045,0);m.rotation.x=-Math.PI/2;m.scale.set(LANE_W*.43,1.6,1);
+ const m=add(new THREE.CircleGeometry(1,32),new THREE.MeshStandardMaterial({color:0x28caff,emissive:0x087799,roughness:.12}),0,.045,0);m.rotation.x=-Math.PI/2;m.scale.set(LANE_W*.43,1.6,1);
  }else if(kind==='crack'){
  const mat=hazardMat(0x171514);let x=-LANE_W*.43,zz=0;
  for(let i=0;i<7;i++){const nx=x+LANE_W*.86/7,nz=rand(-.42,.42);const dx=nx-x,dz=nz-zz;const m=add(new THREE.BoxGeometry(Math.hypot(dx,dz),.035,.13),mat,(x+nx)/2,.055,(zz+nz)/2);m.rotation.y=-Math.atan2(dz,dx);x=nx;zz=nz;}
@@ -1104,7 +1123,9 @@ function spawnRow(z) {
  const stem=new THREE.Mesh(new THREE.CylinderGeometry(.075,.11,3.8,10),metal);stem.position.y=1.9;pole.add(stem);
  const head=new THREE.Mesh(new THREE.BoxGeometry(.6,.18,.28),hazardMat(0xffce75));head.position.set(-.25,3.8,0);pole.add(head);
  }
- scene.add(mesh);roadHazards.push({mesh,kind,pole,hit:false});
+ const power=kind==='puddle'?(Math.random()<.5?'shield':'blast'):null;
+ if(power==='blast'){mesh.children[0].material.color.setHex(0xffd33d);mesh.children[0].material.emissive.setHex(0xaa7700);}
+ scene.add(mesh);roadHazards.push({mesh,kind,pole,hit:false,power});
  }
  placeCoins(z,[],free);
 }
@@ -1117,7 +1138,8 @@ function updateRoadHazards(dt,prevPz){
  if(!h.hit&&prevPz>=p.z-1.4&&G.pz<=p.z+1.4&&Math.abs(G.px-p.x)<LANE_W*.45){
  h.hit=true;
  if(G.py>(h.kind==='lamp'?1.2:.42))continue;
- road.trust=Math.max(0,road.trust-(h.kind==='puddle'?4:8));road.bumps++;refreshRoute();
+ if(h.power){h.mesh.visible=false;if(h.power==='shield'){shield=Math.min(3,shield+1);road.trust=Math.min(100,road.trust+5);}else if(activeQuestion){gateOpen=true;gateMat.color.setHex(0xffd33d);closeLiveQuiz();}else{blast=Math.min(3,blast+1);}beep(880,.2,'sine',.05,1.5);refreshRoute();continue;}
+ road.trust=Math.max(0,road.trust-8);road.bumps++;refreshRoute();
  G.speed=Math.max(CONFIG.startSpeed*.65,G.speed*(h.kind==='puddle'?.72:.82));G.shake=.16;
  }
  }
@@ -1469,7 +1491,7 @@ function updatePhotoDog(dt,t){
  photoDog.visible=true;
  if(encounterPhase==='waiting'){
  photoDog.position.set(side*4.5,1.225,encounterZ);
- if(G.pz<=encounterZ){encounterPhase='chasing';showQuiz();}
+ if(G.pz<=encounterZ){encounterPhase='chasing';showQuiz();if(blast>0&&activeQuestion){blast--;gateOpen=true;gateMat.color.setHex(0xffd33d);closeLiveQuiz();}}
  }else if(!activeQuestion){
  photoDog.visible=false;encounterIndex++;encounterZ=null;return;
  }else{
@@ -1524,7 +1546,7 @@ function frame(timestamp) {
     tile.matrixWorldNeedsUpdate=true;
   }
   const shifted=[];
-  for(const obj of [...coins.map(c=>c.mesh),...roadHazards.map(h=>h.mesh),photoDog]){
+  for(const obj of [...coins.map(c=>c.mesh),...roadHazards.map(h=>h.mesh),quizGate,photoDog]){
     shifted.push([obj,obj.position.y]);obj.position.y+=samples(obj.position.z);
   }
   renderer.render(scene,camera);
