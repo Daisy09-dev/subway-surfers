@@ -138,7 +138,13 @@ html,body{background:#182820;color:#f5ebd9}
       }
     }
   </script>
-</head>
+<style>
+#quiz-overlay:not(.hidden){inset:65px auto auto 50%;transform:translateX(-50%);width:min(680px,72vw)}
+#quiz-overlay .quiz-choices{display:flex;flex-wrap:wrap;gap:6px}
+#quiz-overlay .quiz-choice{flex:1 1 120px;width:auto;text-align:center}
+#quiz-overlay .quiz-panel{padding:9px;text-align:center}
+#quiz-overlay video{max-height:48px!important}
+</style></head>
 <body>
   <canvas id="game"></canvas>
 
