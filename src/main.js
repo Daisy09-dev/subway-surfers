@@ -1386,8 +1386,8 @@ function updateCamera(dt, t) {
     camera.position.x += (Math.random() - 0.5) * G.shake;
     camera.position.y += (Math.random() - 0.5) * G.shake;
   }
-  tmpLook.set(camera.position.x, camera.position.y - 1.35, G.pz - 12);
-  backdrop.style.backgroundPosition = `${50 - camera.position.x * 0.8}% 50%`;
+  tmpLook.set(camera.position.x, camera.position.y + 0.55, G.pz - 12);
+  backdrop.style.backgroundPosition = `${50 - camera.position.x * 0.8}% 35%`;
   camera.lookAt(tmpLook);
   const portraitBoost = camera.aspect < 1 ? (1 - camera.aspect) * 30 : 0; // wider view on phones
   const fov = 58 + portraitBoost;
