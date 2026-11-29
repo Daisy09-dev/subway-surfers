@@ -116,6 +116,11 @@ html,body{background:#182820;color:#f5ebd9}
 #graphics-quality{background:#25382d;color:#f5ebd9;padding:6px;border:1px solid #a17b57;border-radius:6px}
 @media(max-height:650px){.overlay{justify-content:flex-start;gap:8px;padding:12px}.title{font-size:clamp(30px,7vw,60px)}}
 @media(max-width:500px){#chapter-hud{top:48px;font-size:10px}#road-hud{font-size:10px;bottom:12px}.music-controls{padding:5px;gap:4px}.music-controls input{width:45px}#mission-hud{bottom:58px}}
+ 
+#road-hud,#mission-hud,#trust-panel,#chapter-hud{font-family:system-ui,sans-serif;font-weight:500;letter-spacing:0;box-shadow:none}
+.title{letter-spacing:.04em;line-height:1}
+.subtitle{font-weight:400;max-width:32rem}
+.room-panel{gap:6px}
 </style>
   <script type="importmap">
     {
@@ -142,22 +147,22 @@ html,body{background:#182820;color:#f5ebd9}
 
   <div class="overlay" id="menu">
     <div class="title">ROAD RUSH</div>
-    <p class="subtitle">BEYOND THE ROAD · Every road tells a story. Every choice shapes your journey.</p>
+    <p class="subtitle">Beyond the Road</p>
     <div class="keys">
       <b>← → / A D</b><span>Swipe left / right to change lanes</span>
       <b>↑ / W / Space</b><span>Swipe up to jump</span>
       <b>↓ / S</b><span>Swipe down to roll (or fast-drop)</span>
     </div>
-    <p class="subtitle">Use the ramps to run on top of trains. Bumping a train's side twice gets you caught.</p>
+    
     <div class="difficulty-picker" role="group" aria-label="Select difficulty">
       <label><input type="radio" name="difficulty" value="beginner" checked /> Beginner</label>
       <label><input type="radio" name="difficulty" value="intermediate" /> Intermediate</label>
       <label><input type="radio" name="difficulty" value="pro" /> Pro</label>
     </div>
-    <label>Graphics <select id="graphics-quality"><option value="high">High</option><option value="low">Performance</option></select></label><p class="subtitle">Practice questions based on LTO learning topics; not official exam questions.</p>
+    <label>Graphics <select id="graphics-quality"><option value="high">High</option><option value="low">Performance</option></select></label><p class="subtitle">LTO-inspired practice · Not official exam questions</p>
     <div class="room-panel"><button id="create-room" type="button">Create room</button><input id="room-code" maxlength="6" placeholder="CODE" aria-label="Room code" /><button id="join-room" type="button">Join room</button><button id="leave-room" type="button">Leave</button></div>
-    <p id="room-status" aria-live="polite">Solo mode · Create or join a 2-player room</p>
-    <button class="btn" id="play-btn">Begin journey</button>
+    <p id="room-status" aria-live="polite">Solo mode</p>
+    <button class="btn" id="play-btn">Play</button>
   </div>
 
   <div class="overlay hidden" id="over">
@@ -177,7 +182,7 @@ html,body{background:#182820;color:#f5ebd9}
       <h2 id="quiz-question"></h2>
       <div class="quiz-choices" id="quiz-choices"></div>
       <p class="quiz-feedback" id="quiz-feedback" aria-live="polite"></p>
-      <button class="btn hidden" id="quiz-next" type="button">Keep running</button>
+      <button class="btn hidden" id="quiz-next" type="button">Continue</button>
     </section>
   </div>
 
