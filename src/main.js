@@ -853,6 +853,8 @@ ui.best.textContent = `BEST ${G.best}`;
 
 function resetGame() {
   resetEncounter();
+  for(const h of roadHazards)scene.remove(h.mesh);
+  roadHazards.length=0;
   scenarioIndex = 0; activeScenario = false;
   Object.assign(road, { trust: 70, answered: 0, correct: 0, bumps: 0, crashes: 0, route: 'standard' });
   for (const o of obstacles) scene.remove(o.mesh);
@@ -1077,7 +1079,50 @@ function spawnObstacle(type, lane, z) {
   return o;
 }
 
-function spawnRow(z) { placeCoins(z, [], [true,true,true]); }
+const roadHazards=[];
+const hazardMat=(color,roughness=0.85)=>new THREE.MeshStandardMaterial({color,roughness});
+function spawnRow(z) {
+ const free=[true,true,true];
+ if(Math.random()<0.72){
+ const lane=Math.floor(Math.random()*3),kind=pick(['bump','lamp','crack','puddle']);
+ free[lane]=false;
+ const mesh=new THREE.Group();mesh.position.set(laneX(lane),0,z);
+ const add=(geo,mat,x,y,zz)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,zz);mesh.add(m);return m;};
+ let pole=null;
+ if(kind==='bump'){
+ const m=add(new THREE.CylinderGeometry(0.32,0.32,LANE_W*0.9,16),hazardMat(0x393939),0,0,0);m.rotation.z=Math.PI/2;
+ for(let x=-LANE_W*.35;x<LANE_W*.4;x+=.45){const stripe=add(new THREE.BoxGeometry(.19,.04,.35),hazardMat(0xe6b32d),x,.32,0);}
+ }else if(kind==='puddle'){
+ const m=add(new THREE.CircleGeometry(1,32),hazardMat(0x405c70,.12),0,.045,0);m.rotation.x=-Math.PI/2;m.scale.set(LANE_W*.43,1.6,1);
+ }else if(kind==='crack'){
+ const mat=hazardMat(0x171514);let x=-LANE_W*.43,zz=0;
+ for(let i=0;i<7;i++){const nx=x+LANE_W*.86/7,nz=rand(-.42,.42);const dx=nx-x,dz=nz-zz;const m=add(new THREE.BoxGeometry(Math.hypot(dx,dz),.035,.13),mat,(x+nx)/2,.055,(zz+nz)/2);m.rotation.y=-Math.atan2(dz,dx);x=nx;zz=nz;}
+ mesh.visible=false;
+ }else{
+ pole=new THREE.Group();pole.position.x=LANE_W*.48;mesh.add(pole);
+ const metal=hazardMat(0x64696b,.45);
+ const stem=new THREE.Mesh(new THREE.CylinderGeometry(.075,.11,3.8,10),metal);stem.position.y=1.9;pole.add(stem);
+ const head=new THREE.Mesh(new THREE.BoxGeometry(.6,.18,.28),hazardMat(0xffce75));head.position.set(-.25,3.8,0);pole.add(head);
+ }
+ scene.add(mesh);roadHazards.push({mesh,kind,pole,hit:false});
+ }
+ placeCoins(z,[],free);
+}
+function updateRoadHazards(dt,prevPz){
+ for(let i=roadHazards.length-1;i>=0;i--){
+ const h=roadHazards[i],p=h.mesh.position,d=G.pz-p.z;
+ if(d< -20){scene.remove(h.mesh);roadHazards.splice(i,1);continue;}
+ if(h.kind==='crack'&&d<22)h.mesh.visible=true;
+ if(h.pole&&d<28)h.pole.rotation.z=Math.min(Math.PI/2,h.pole.rotation.z+dt*2.8);
+ if(!h.hit&&prevPz>=p.z-1.4&&G.pz<=p.z+1.4&&Math.abs(G.px-p.x)<LANE_W*.45){
+ h.hit=true;
+ if(G.py>(h.kind==='lamp'?1.2:.42))continue;
+ road.trust=Math.max(0,road.trust-(h.kind==='puddle'?4:8));road.bumps++;refreshRoute();
+ G.speed=Math.max(CONFIG.startSpeed*.65,G.speed*(h.kind==='puddle'?.72:.82));G.shake=.16;
+ }
+ }
+}
+
 
 function placeCoins(z, placed, free) {
   if (Math.random() < 0.2) return;
@@ -1274,6 +1319,7 @@ function updatePlaying(dt) {
     if (G.state !== 'playing') return;
   }
 
+  updateRoadHazards(dt,prevPz);
   // coins
   for (const c of coins) {
     if (c.taken) continue;
@@ -1412,7 +1458,7 @@ const timer = new THREE.Timer();
 // Roadside photo encounters replace physical obstacles.
 const encounterFiles=['dog-meme.jpg','meme.jpeg','meme1.jpeg','meme3.jpeg','meme4.jpeg'];
 const encounterTextures=encounterFiles.map(f=>{const t=new THREE.TextureLoader().load('./assets/'+f);t.colorSpace=THREE.SRGBColorSpace;return t;});
-const photoDog=new THREE.Mesh(new THREE.PlaneGeometry(1.8,1.8),new THREE.MeshBasicMaterial({map:encounterTextures[0],side:THREE.DoubleSide}));
+const photoDog=new THREE.Mesh(new THREE.PlaneGeometry(1.8,2.45),new THREE.MeshBasicMaterial({map:encounterTextures[0],side:THREE.DoubleSide}));
 scene.add(photoDog);photoDog.visible=false;
 let encounterIndex=0, encounterZ=null, encounterPhase='waiting', wrongCount=0;
 function resetEncounter(){encounterIndex=0;encounterZ=null;encounterPhase='waiting';wrongCount=0;photoDog.visible=false;}
@@ -1422,7 +1468,7 @@ function updatePhotoDog(dt,t){
  const side=encounterIndex%2===0?-1:1;
  photoDog.visible=true;
  if(encounterPhase==='waiting'){
- photoDog.position.set(side*4.5,0.9,encounterZ);
+ photoDog.position.set(side*4.5,1.225,encounterZ);
  if(G.pz<=encounterZ){encounterPhase='chasing';showQuiz();}
  }else if(!activeQuestion){
  photoDog.visible=false;encounterIndex++;encounterZ=null;return;
@@ -1432,9 +1478,9 @@ function updatePhotoDog(dt,t){
  const tz=G.pz+Math.max(0.5,3.5-progress*2-wrongCount*0.5);
  photoDog.position.x+=(tx-photoDog.position.x)*Math.min(1,dt*4);
  photoDog.position.z+=(tz-photoDog.position.z)*Math.min(1,dt*5);
- photoDog.position.y=0.9+Math.abs(Math.sin(t*11))*0.22;
+ photoDog.position.y=1.225+Math.abs(Math.sin(t*11))*0.22;
  }
- const img=photoDog.material.map.image;if(img?.width&&img?.height)photoDog.scale.set(img.width/img.height,1,1);
+ const img=photoDog.material.map.image;if(img?.width&&img?.height)photoDog.scale.set(img.width/img.height*2.45/1.8,1,1);
  photoDog.quaternion.copy(camera.quaternion);
 }
 function frame(timestamp) {
@@ -1478,7 +1524,7 @@ function frame(timestamp) {
     tile.matrixWorldNeedsUpdate=true;
   }
   const shifted=[];
-  for(const obj of [...coins.map(c=>c.mesh),photoDog]){
+  for(const obj of [...coins.map(c=>c.mesh),...roadHazards.map(h=>h.mesh),photoDog]){
     shifted.push([obj,obj.position.y]);obj.position.y+=samples(obj.position.z);
   }
   renderer.render(scene,camera);
