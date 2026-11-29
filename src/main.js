@@ -90,8 +90,8 @@ const landscapes = [
  ['Golden street','golden-street.jpg',0xe6a75e]
 ];
 const backdrop = document.createElement('div');
-Object.assign(backdrop.style,{position:'fixed',inset:'0',backgroundSize:'cover',backgroundPosition:'center bottom',backgroundColor:'#9fd8ff',pointerEvents:'none'});
-backdrop.style.willChange = 'transform';
+Object.assign(backdrop.style,{position:'fixed',inset:'0',backgroundSize:'contain',backgroundRepeat:'no-repeat',backgroundPosition:'center bottom',backgroundColor:'#9fd8ff',pointerEvents:'none'});
+backdrop.style.transform = 'none';
 canvas.before(backdrop);
 Object.assign(canvas.style,{position:'fixed',inset:'0',background:'transparent'});
 let landscapeIndex = -1;
@@ -1303,8 +1303,8 @@ function animateRunner(dt, t) {
 }
 
 function updateCamera(dt, t) {
-  const tx = G.px * 0.25;
-  const ty = 2.9 + G.py * 0.35;
+  const tx = G.px * 0.85;
+  const ty = 2.9 + G.py * 0.65;
   camera.position.x += (tx - camera.position.x) * damp(8, dt);
   camera.position.y += (ty - camera.position.y) * damp(6, dt);
   camera.position.z = G.pz + 7.8;
@@ -1313,10 +1313,10 @@ function updateCamera(dt, t) {
     camera.position.x += (Math.random() - 0.5) * G.shake;
     camera.position.y += (Math.random() - 0.5) * G.shake;
   }
-  tmpLook.set(G.px * 0.25, 2.2 + G.py * 0.25, G.pz - 12);
+  tmpLook.set(camera.position.x, 2.2 + G.py * 0.45, G.pz - 12);
   camera.lookAt(tmpLook);
   const portraitBoost = camera.aspect < 1 ? (1 - camera.aspect) * 30 : 0; // wider view on phones
-  const fov = 62 + portraitBoost + (G.speed - CONFIG.startSpeed) * 0.35;
+  const fov = 62 + portraitBoost;
   if (Math.abs(camera.fov - fov) > 0.05) {
     camera.fov = fov;
     camera.updateProjectionMatrix();
@@ -1329,13 +1329,7 @@ let lastScore = -1;
 let lastCoins = -1;
 function updateHud() {
   updateLandscape(G.score);
-  // Repeated forward perspective motion around the road's vanishing point.
-  const travel = Math.max(0, -G.pz);
-  const phase = (travel % 90) / 90;
-  const zoom = 1.06 + phase * 0.32;
-  backdrop.style.transformOrigin = '50% 48%';
-  backdrop.style.transform = 'scale(' + zoom + ')';
-  backdrop.style.backgroundPosition = 'center bottom';
+
   const hud = document.getElementById('road-hud');
   const status = roadStatus() + ' · ' + missionText();
   if (hud && hud.textContent !== status) hud.textContent = status;
