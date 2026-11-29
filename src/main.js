@@ -87,10 +87,12 @@ const landscapes = [
  ['02 · The Barangay','mountain-barangay.jpg',0x9fd8ff],
  ['03 · The Forgotten Village','rural-village.jpg',0xc8ae83],
  ['04 · After Dark','night-alley.jpg',0x252b35],
- ['05 · Golden Hour','golden-street.jpg',0xe6a75e]
+ ['05 · Golden Hour','golden-street.jpg',0xe6a75e],
+ ['06 · Tokyo Daylight','tokyo-day.jpg',0x83b9e5],
+ ['07 · Tokyo After Dark','tokyo-night.jpg',0x122733]
 ];
 const backdrop = document.createElement('div');
-Object.assign(backdrop.style,{position:'fixed',inset:'0',backgroundSize:'contain',backgroundRepeat:'no-repeat',backgroundPosition:'center bottom',backgroundColor:'#9fd8ff',pointerEvents:'none'});
+Object.assign(backdrop.style,{position:'fixed',inset:'0',backgroundSize:'cover',backgroundRepeat:'no-repeat',backgroundPosition:'50% 75%',backgroundColor:'#9fd8ff',pointerEvents:'none'});
 backdrop.style.transform = 'none';
 canvas.before(backdrop);
 Object.assign(canvas.style,{position:'fixed',inset:'0',background:'transparent'});
@@ -101,8 +103,8 @@ function updateLandscape(score) {
  landscapeIndex = i;
  const [name,file,color] = landscapes[i];
  document.getElementById('chapter-hud').textContent = name;
- if (typeof terrainRoad !== 'undefined') terrainRoad.color.setHex([0xb39a73,0x99958b,0xa4825b,0x55575b,0xc0a17c][i]);
- sun.intensity = i === 3 ? 0.65 : 2.3;
+ if (typeof terrainRoad !== 'undefined') terrainRoad.color.setHex([0xb39a73,0x99958b,0xa4825b,0x55575b,0xc0a17c,0x777b80,0x343b43][i]);
+ sun.intensity = (i === 3 || i === 6) ? 0.65 : 2.3;
  backdrop.style.backgroundColor = '#' + color.toString(16).padStart(6,'0');
  backdrop.style.backgroundImage = 'url("./assets/backgrounds/' + file + '")';
  scene.fog.color.setHex(color);
@@ -1325,19 +1327,20 @@ function animateRunner(dt, t) {
 
 function updateCamera(dt, t) {
   const tx = G.px * 0.85;
-  const ty = 2.9 + G.py * 0.65;
+  const ty = 2.5 + G.py * 0.45;
   camera.position.x += (tx - camera.position.x) * damp(8, dt);
   camera.position.y += (ty - camera.position.y) * damp(6, dt);
-  camera.position.z = G.pz + 7.8;
+  camera.position.z = G.pz + 6.4;
   if (G.shake > 0) {
     G.shake = Math.max(0, G.shake - dt);
     camera.position.x += (Math.random() - 0.5) * G.shake;
     camera.position.y += (Math.random() - 0.5) * G.shake;
   }
-  tmpLook.set(camera.position.x, 2.2 + G.py * 0.45, G.pz - 12);
+  tmpLook.set(camera.position.x * 0.65, 1.65 + G.py * 0.3, G.pz - 12);
+  backdrop.style.backgroundPosition = `${50 - camera.position.x * 1.5}% ${75 + Math.sin(-G.pz * 0.035) * 1.2}%`;
   camera.lookAt(tmpLook);
   const portraitBoost = camera.aspect < 1 ? (1 - camera.aspect) * 30 : 0; // wider view on phones
-  const fov = 62 + portraitBoost;
+  const fov = 58 + portraitBoost;
   if (Math.abs(camera.fov - fov) > 0.05) {
     camera.fov = fov;
     camera.updateProjectionMatrix();
