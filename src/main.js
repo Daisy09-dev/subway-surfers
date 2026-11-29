@@ -83,13 +83,10 @@ const SKY = 0x9fd8ff;
 const scene = new THREE.Scene();
 scene.background = null;
 const landscapes = [
- ['01 · The Countryside','sunset-fields.jpg',0xd59a55],
- ['02 · The Barangay','mountain-barangay.jpg',0x9fd8ff],
- ['03 · The Forgotten Village','rural-village.jpg',0xc8ae83],
- ['04 · After Dark','night-alley.jpg',0x252b35],
- ['05 · Golden Hour','golden-street.jpg',0xe6a75e],
- ['06 · Tokyo Daylight','tokyo-day.jpg',0x83b9e5],
- ['07 · Tokyo After Dark','tokyo-night.jpg',0x122733]
+ ['01 · Coastal Sunset','coastal-sunset.jpg',0xe6a75e],
+ ['02 · Province Road','province-mud.jpg',0xb9a18a],
+ ['03 · Manila After Dark','manila-night.jpg',0x253343],
+ ['04 · Mountain Barangay','mountain-village.jpg',0x9fd8ff]
 ];
 const backdrop = document.createElement('div');
 Object.assign(backdrop.style,{position:'fixed',inset:'0',backgroundSize:'cover',backgroundRepeat:'no-repeat',backgroundPosition:'50% 75%',backgroundColor:'#9fd8ff',pointerEvents:'none'});
@@ -103,8 +100,8 @@ function updateLandscape(score) {
  landscapeIndex = i;
  const [name,file,color] = landscapes[i];
  document.getElementById('chapter-hud').textContent = name;
- if (typeof terrainRoad !== 'undefined') terrainRoad.color.setHex([0xb39a73,0x99958b,0xa4825b,0x55575b,0xc0a17c,0x777b80,0x343b43][i]);
- sun.intensity = (i === 3 || i === 6) ? 0.65 : 2.3;
+ if (typeof terrainRoad !== 'undefined') terrainRoad.color.setHex([0x77736c,0x927251,0x343b43,0x99958b][i]);
+ sun.intensity = i === 2 ? 0.65 : 2.3;
  backdrop.style.backgroundColor = '#' + color.toString(16).padStart(6,'0');
  backdrop.style.backgroundImage = 'url("./assets/backgrounds/' + file + '")';
  scene.fog.color.setHex(color);
