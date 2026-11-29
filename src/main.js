@@ -899,15 +899,19 @@ let quizDeadline = 0;
 const memeVideo = document.createElement('video');
 memeVideo.src = './assets/quiz-meme.mp4';
 memeVideo.loop = true;
-memeVideo.muted = true;
+memeVideo.muted = false;
+memeVideo.volume = 0.85;
+let memeActive = false;
 memeVideo.playsInline = true;
 memeVideo.preload = 'metadata';
 memeVideo.style.cssText = 'width:100%;max-height:110px;object-fit:contain;border-radius:8px';
 ui.quizQuestion.before(memeVideo);
+memeVideo.addEventListener('click',()=>{memeVideo.muted=false;roadMusic.pause();memeVideo.play().catch(()=>roadMusic.resume());});
 function closeLiveQuiz(){
   activeQuestion = null;
   quizDeadline = 0;
   memeVideo.pause();
+  if(memeActive){memeActive=false;if(G.state==='playing')roadMusic.resume();}
   ui.quizOverlay.classList.add('hidden');
 }
 function showQuiz(){
@@ -932,7 +936,9 @@ function showQuiz(){
   });
   ui.quizOverlay.classList.remove('hidden');
   memeVideo.currentTime=0;
-  memeVideo.play().catch(()=>{});
+  memeActive=true;
+  roadMusic.pause();
+  memeVideo.play().catch(()=>{ui.quizFeedback.textContent='Tap video to enable sound';roadMusic.resume();});
   updateLiveQuiz();
 }
 function updateLiveQuiz(){
