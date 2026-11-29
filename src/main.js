@@ -1370,20 +1370,20 @@ function animateRunner(dt, t) {
 
 function updateCamera(dt, t) {
   const tx = G.px * 0.85;
-  const ty = 4.1 + G.py * 0.35;
+  const ty = 1.95 + G.py * 0.25;
   camera.position.x += (tx - camera.position.x) * damp(8, dt);
   camera.position.y += (ty - camera.position.y) * damp(6, dt);
-  camera.position.z = G.pz + 10.5;
+  camera.position.z = G.pz + 6.8;
   if (G.shake > 0) {
     G.shake = Math.max(0, G.shake - dt);
     camera.position.x += (Math.random() - 0.5) * G.shake;
     camera.position.y += (Math.random() - 0.5) * G.shake;
   }
-  tmpLook.set(camera.position.x, -1.0, G.pz - 23);
-  backdrop.style.backgroundPosition = `${50 - camera.position.x * 0.8}% 20%`;
+  tmpLook.set(camera.position.x, -1.8, G.pz - 24);
+  backdrop.style.backgroundPosition = `${50 - camera.position.x * 0.8}% 50%`;
   camera.lookAt(tmpLook);
   const portraitBoost = camera.aspect < 1 ? (1 - camera.aspect) * 30 : 0; // wider view on phones
-  const fov = 66 + portraitBoost;
+  const fov = 75 + portraitBoost;
   if (Math.abs(camera.fov - fov) > 0.05) {
     camera.fov = fov;
     camera.updateProjectionMatrix();
@@ -1466,13 +1466,23 @@ function frame(timestamp) {
     if(scenery){scenery.rural.visible=chapter===1||chapter===3;scenery.urban.visible=chapter===0||chapter===2;scenery.markings.visible=chapter!==1;}
     for(const building of tile.userData.buildings||[])building.visible=chapter===2;
   }
-  // Render-only downhill grade: all road objects share the same slope.
-  // Physics and collision coordinates remain unchanged.
-  const grade = 0.085;
-  scene.matrixAutoUpdate = false;
-  scene.matrix.set(1,0,0,0, 0,1,grade,-grade*G.pz, 0,0,1,0, 0,0,0,1);
-  scene.matrixWorldNeedsUpdate = true;
-  renderer.render(scene, camera);
+  // Continuous piecewise downhill bend, with unchanged gameplay coordinates.
+  const hill = d => {const q=Math.max(0,d);return -0.045*d-0.19*(q-24*(1-Math.exp(-q/24)));};
+  const samples = z => hill(G.pz-z);
+  scene.matrixAutoUpdate=true;scene.matrix.identity();scene.matrixWorldNeedsUpdate=true;
+  for(const tile of tiles){
+    const z=tile.position.z, half=TILE_LEN/2;
+    const near=samples(z+half), far=samples(z-half);
+    tile.matrixAutoUpdate=false;
+    tile.matrix.set(1,0,0,tile.position.x,0,1,(near-far)/TILE_LEN,(near+far)/2,0,0,1,z,0,0,0,1);
+    tile.matrixWorldNeedsUpdate=true;
+  }
+  const shifted=[];
+  for(const obj of [...coins.map(c=>c.mesh),photoDog]){
+    shifted.push([obj,obj.position.y]);obj.position.y+=samples(obj.position.z);
+  }
+  renderer.render(scene,camera);
+  for(const [obj,y] of shifted)obj.position.y=y;
   requestAnimationFrame(frame);
 }
 
