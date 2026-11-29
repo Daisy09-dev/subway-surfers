@@ -1377,7 +1377,7 @@ function animateRunner(dt, t) {
 
 function updateCamera(dt, t) {
   const tx = G.px * 0.85;
-  const ty = 0.95 + G.py * 0.35;
+  const ty = 0.78 + G.py * 0.35;
   camera.position.x += (tx - camera.position.x) * damp(8, dt);
   camera.position.y += (ty - camera.position.y) * damp(6, dt);
   camera.position.z = G.pz + 8.8;
@@ -1386,8 +1386,8 @@ function updateCamera(dt, t) {
     camera.position.x += (Math.random() - 0.5) * G.shake;
     camera.position.y += (Math.random() - 0.5) * G.shake;
   }
-  tmpLook.set(camera.position.x, camera.position.y + 0.35, G.pz - 12);
-  backdrop.style.backgroundPosition = `${50 - camera.position.x * 0.8}% 35%`;
+  tmpLook.set(camera.position.x, camera.position.y + 2.1, G.pz - 12);
+  backdrop.style.backgroundPosition = `${50 - camera.position.x * 0.8}% 20%`;
   camera.lookAt(tmpLook);
   const portraitBoost = camera.aspect < 1 ? (1 - camera.aspect) * 30 : 0; // wider view on phones
   const fov = 58 + portraitBoost;
