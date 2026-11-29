@@ -136,7 +136,7 @@ function updateLandscape(score) {
  backdrop.setAttribute('aria-label',name);
 }
 
-scene.fog = new THREE.Fog(SKY, 55, 170);
+scene.fog = new THREE.Fog(SKY, 95, 220);
 
 const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 400);
 camera.position.set(0, 4.3, 7.8);
@@ -1393,20 +1393,20 @@ function animateRunner(dt, t) {
 
 function updateCamera(dt, t) {
   const tx = G.px * 0.85;
-  const ty = 1.05 + G.py * 0.35;
+  const ty = 4.1 + G.py * 0.35;
   camera.position.x += (tx - camera.position.x) * damp(8, dt);
   camera.position.y += (ty - camera.position.y) * damp(6, dt);
-  camera.position.z = G.pz + 8.8;
+  camera.position.z = G.pz + 10.5;
   if (G.shake > 0) {
     G.shake = Math.max(0, G.shake - dt);
     camera.position.x += (Math.random() - 0.5) * G.shake;
     camera.position.y += (Math.random() - 0.5) * G.shake;
   }
-  tmpLook.set(camera.position.x, camera.position.y + 2.1, G.pz - 12);
+  tmpLook.set(camera.position.x, -1.0, G.pz - 23);
   backdrop.style.backgroundPosition = `${50 - camera.position.x * 0.8}% 20%`;
   camera.lookAt(tmpLook);
   const portraitBoost = camera.aspect < 1 ? (1 - camera.aspect) * 30 : 0; // wider view on phones
-  const fov = 58 + portraitBoost;
+  const fov = 66 + portraitBoost;
   if (Math.abs(camera.fov - fov) > 0.05) {
     camera.fov = fov;
     camera.updateProjectionMatrix();
@@ -1460,6 +1460,12 @@ function frame(timestamp) {
     if(scenery){scenery.rural.visible=chapter===1||chapter===3;scenery.urban.visible=chapter===0||chapter===2;scenery.markings.visible=chapter!==1;}
     for(const building of tile.userData.buildings||[])building.visible=chapter===2;
   }
+  // Render-only downhill grade: all road objects share the same slope.
+  // Physics and collision coordinates remain unchanged.
+  const grade = 0.085;
+  scene.matrixAutoUpdate = false;
+  scene.matrix.set(1,0,0,0, 0,1,grade,-grade*G.pz, 0,0,1,0, 0,0,0,1);
+  scene.matrixWorldNeedsUpdate = true;
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
