@@ -852,6 +852,7 @@ const coins = [];
 ui.best.textContent = `BEST ${G.best}`;
 
 function resetGame() {
+  resetEncounter();
   scenarioIndex = 0; activeScenario = false;
   Object.assign(road, { trust: 70, answered: 0, correct: 0, bumps: 0, crashes: 0, route: 'standard' });
   for (const o of obstacles) scene.remove(o.mesh);
@@ -946,7 +947,7 @@ function updateLiveQuiz(){
   if(G.state!=='playing'){closeLiveQuiz();return;}
   const remaining=Math.max(0,Math.ceil((quizDeadline-performance.now())/1000));
   ui.quizProgress.textContent=remaining+'s remaining';
-  if(!remaining){road.answered++;road.trust=Math.max(0,road.trust-18);refreshRoute();closeLiveQuiz();}
+  if(!remaining){road.answered++;road.trust=Math.max(0,road.trust-18);refreshRoute();road.crashes++;gameOver();}
 }
 function answerQuiz(index){
   if(G.state!=='playing'||!activeQuestion||performance.now()>=quizDeadline)return;
@@ -958,7 +959,7 @@ function answerQuiz(index){
     road.trust=Math.min(100,road.trust+12);refreshRoute();closeLiveQuiz();
   }else{
     road.trust=Math.max(0,road.trust-18);refreshRoute();
-    button.disabled=true;ui.quizFeedback.textContent='Try again!';
+    wrongCount++;button.disabled=true;ui.quizFeedback.textContent='Getting closer! Try again.';
   }
 }
 window.addEventListener('keydown',e=>{
@@ -1076,33 +1077,7 @@ function spawnObstacle(type, lane, z) {
   return o;
 }
 
-function spawnRow(z) {
-  const dist = -z;
-  const diff = Math.min(1, dist / 1800);
-  const free = [0, 1, 2].map((l) => z <= G.laneEnd[l] - 5);
-  const lanes = shuffle([0, 1, 2].filter((l) => free[l]));
-  if (!lanes.length) return;
-
-  let hardCount = free.filter((f) => !f).length; // lanes still occupied by long trains
-  const middleBusy = !free[1];
-  const r = Math.random();
-  const wanted = road.route === 'safe route' ? 1 : road.route === 'high alert' ? (r < 0.4 ? 2 : 3) : r < 0.38 - 0.12 * diff ? 1 : r < 0.85 ? 2 : 3;
-
-  const placed = [];
-  for (const lane of lanes.slice(0, wanted)) {
-    const canHard = !middleBusy && hardCount < 2;
-    const type = weighted({
-      low: 0.26,
-      high: 0.24,
-      ramp: 0.2,
-      train: canHard ? 0.2 + 0.1 * diff : 0,
-      moving: canHard && dist > 250 && movingTrainAllowed(lane, z) ? 0.05 + 0.12 * diff : 0,
-    });
-    if (type === 'train' || type === 'moving') hardCount++;
-    placed.push(spawnObstacle(type, lane, z));
-  }
-  placeCoins(z, placed, free);
-}
+function spawnRow(z) { placeCoins(z, [], [true,true,true]); }
 
 function placeCoins(z, placed, free) {
   if (Math.random() < 0.2) return;
@@ -1312,10 +1287,6 @@ function updatePlaying(dt) {
   }
 
   G.score = Math.floor(-G.pz);
-  if (!activeQuestion && G.score >= G.nextQuizScore) {
-    G.nextQuizScore += LEVELS[selectedLevel].quizInterval;
-    showQuiz();
-  }
   spawnAhead();
   recycle();
 }
@@ -1438,22 +1409,32 @@ function updateHud() {
 const graphics = document.getElementById('graphics-quality');
 graphics.addEventListener('change',()=>{const high=graphics.value==='high';renderer.setPixelRatio(high?Math.min(devicePixelRatio,2):1);renderer.shadowMap.enabled=high;renderer.setSize(innerWidth,innerHeight);});
 const timer = new THREE.Timer();
-// Literal photo chaser; no obstacle spawning or collision.
-const photoDog = new THREE.Mesh(new THREE.PlaneGeometry(1.7,1.66),new THREE.MeshBasicMaterial({map:new THREE.TextureLoader().load('./assets/dog-meme.jpg'),side:THREE.DoubleSide}));
-photoDog.material.map.colorSpace=THREE.SRGBColorSpace;
-photoDog.visible=false;scene.add(photoDog);
-let dogStart=null,dogElapsed=0;
+// Roadside photo encounters replace physical obstacles.
+const encounterFiles=['dog-meme.jpg','meme.jpeg','meme1.jpeg','meme3.jpeg','meme4.jpeg'];
+const encounterTextures=encounterFiles.map(f=>{const t=new THREE.TextureLoader().load('./assets/'+f);t.colorSpace=THREE.SRGBColorSpace;return t;});
+const photoDog=new THREE.Mesh(new THREE.PlaneGeometry(1.8,1.8),new THREE.MeshBasicMaterial({map:encounterTextures[0],side:THREE.DoubleSide}));
+scene.add(photoDog);photoDog.visible=false;
+let encounterIndex=0, encounterZ=null, encounterPhase='waiting', wrongCount=0;
+function resetEncounter(){encounterIndex=0;encounterZ=null;encounterPhase='waiting';wrongCount=0;photoDog.visible=false;}
 function updatePhotoDog(dt,t){
- if(G.state!=='playing'){photoDog.visible=false;dogStart=null;dogElapsed=0;return;}
- if(dogStart===null)dogStart=G.pz-55;
- const distance=G.pz-dogStart;
- if(distance>0){photoDog.visible=true;photoDog.position.set(-4.5,0.85,dogStart);}
- else if(dogElapsed<8){
- dogElapsed+=dt;photoDog.visible=true;
- photoDog.position.x+= (G.px-2.1-photoDog.position.x)*Math.min(1,dt*3);
- photoDog.position.z+=(G.pz+2.8-photoDog.position.z)*Math.min(1,dt*4);
- photoDog.position.y=0.95+Math.abs(Math.sin(t*11))*0.23;
- }else photoDog.visible=false;
+ if(G.state!=='playing'){photoDog.visible=false;return;}
+ if(encounterZ===null){encounterZ=G.pz-55;encounterPhase='waiting';wrongCount=0;photoDog.material.map=encounterTextures[encounterIndex%5];photoDog.material.needsUpdate=true;}
+ const side=encounterIndex%2===0?-1:1;
+ photoDog.visible=true;
+ if(encounterPhase==='waiting'){
+ photoDog.position.set(side*4.5,0.9,encounterZ);
+ if(G.pz<=encounterZ){encounterPhase='chasing';showQuiz();}
+ }else if(!activeQuestion){
+ photoDog.visible=false;encounterIndex++;encounterZ=null;return;
+ }else{
+ const progress=1-Math.max(0,quizDeadline-performance.now())/10000;
+ const tx=G.px+side*Math.max(1.1,2.5-wrongCount*0.35-progress*0.5);
+ const tz=G.pz+Math.max(0.5,3.5-progress*2-wrongCount*0.5);
+ photoDog.position.x+=(tx-photoDog.position.x)*Math.min(1,dt*4);
+ photoDog.position.z+=(tz-photoDog.position.z)*Math.min(1,dt*5);
+ photoDog.position.y=0.9+Math.abs(Math.sin(t*11))*0.22;
+ }
+ const img=photoDog.material.map.image;if(img?.width&&img?.height)photoDog.scale.set(img.width/img.height,1,1);
  photoDog.quaternion.copy(camera.quaternion);
 }
 function frame(timestamp) {
@@ -1469,7 +1450,7 @@ function frame(timestamp) {
 
   for (const c of coins) if (!c.taken && G.state !== 'quiz') c.mesh.rotation.y += dt * 3;
   animateRunner(dt, t);
-  updateBikeChaser(dt, t);
+  bikeChaser.visible=false;
   updateLiveQuiz();
   updateMultiplayer(t);
   updateCamera(dt, t);
