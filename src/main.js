@@ -83,11 +83,11 @@ const SKY = 0x9fd8ff;
 const scene = new THREE.Scene();
 scene.background = null;
 const landscapes = [
- ['Sunset rice fields','sunset-fields.jpg',0xd59a55],
- ['Mountain barangay','mountain-barangay.jpg',0x9fd8ff],
- ['Rural village','rural-village.jpg',0xc8ae83],
- ['Night alley','night-alley.jpg',0x252b35],
- ['Golden street','golden-street.jpg',0xe6a75e]
+ ['01 · The Countryside','sunset-fields.jpg',0xd59a55],
+ ['02 · The Barangay','mountain-barangay.jpg',0x9fd8ff],
+ ['03 · The Forgotten Village','rural-village.jpg',0xc8ae83],
+ ['04 · After Dark','night-alley.jpg',0x252b35],
+ ['05 · Golden Hour','golden-street.jpg',0xe6a75e]
 ];
 const backdrop = document.createElement('div');
 Object.assign(backdrop.style,{position:'fixed',inset:'0',backgroundSize:'contain',backgroundRepeat:'no-repeat',backgroundPosition:'center bottom',backgroundColor:'#9fd8ff',pointerEvents:'none'});
@@ -100,6 +100,9 @@ function updateLandscape(score) {
  if(i === landscapeIndex) return;
  landscapeIndex = i;
  const [name,file,color] = landscapes[i];
+ document.getElementById('chapter-hud').textContent = name;
+ if (typeof terrainRoad !== 'undefined') terrainRoad.color.setHex([0xb39a73,0x99958b,0xa4825b,0x55575b,0xc0a17c][i]);
+ sun.intensity = i === 3 ? 0.65 : 2.3;
  backdrop.style.backgroundColor = '#' + color.toString(16).padStart(6,'0');
  backdrop.style.backgroundImage = 'url("./assets/backgrounds/' + file + '")';
  scene.fog.color.setHex(color);
@@ -223,16 +226,34 @@ const SLEEPERS_PER_LANE = 20;
 const sleeperGeo = new THREE.BoxGeometry(1.9, 0.1, 0.35);
 const groundGeo = new THREE.PlaneGeometry(70, TILE_LEN).rotateX(-Math.PI / 2);
 const tiles = [];
+const terrainRoad = std({map:gravelTex,color:0xb39a73,roughness:1});
+const terrainGrass = std({color:0x657747,roughness:1});
+const timber = std({color:0x806044,roughness:1});
+const roof = std({color:0x554437,roughness:1});
+const leaves = std({color:0x416238,roughness:1});
+const roofGeo = new THREE.ConeGeometry(1,1,4);
+const crownGeo = new THREE.IcosahedronGeometry(1,0);
 
 function makeTile() {
   const g = new THREE.Group();
   const ground = new THREE.Mesh(groundGeo, MAT.gravel);
   ground.receiveShadow = true;
-  ground.visible = false;
+  ground.material = terrainGrass;
+  ground.scale.x = 0.55;
   g.add(ground);
   const roadShadow = new THREE.Mesh(new THREE.PlaneGeometry(LANE_W * 3 + 0.6, TILE_LEN).rotateX(-Math.PI/2), new THREE.ShadowMaterial({opacity:0.28}));
   roadShadow.receiveShadow = true;
+  roadShadow.visible = false;
   g.add(roadShadow);
+  g.add(box(terrainRoad, LANE_W*3+1.2,0.05,TILE_LEN,0,0.035,0,false));
+  for(const side of [-1,1]) {
+    for(let j=0;j<2;j++) {
+      const z=-TILE_LEN/2+8+j*18, x=side*(8+j*2);
+      g.add(box(timber,0.42,4,0.42,x,2,z));
+      const crown=new THREE.Mesh(crownGeo,leaves); crown.position.set(x,4.5,z); crown.scale.set(2,1.5,2); crown.castShadow=true; g.add(crown);
+      if(j===1){const hx=side*12; g.add(box(timber,5,2.8,4,hx,1.4,z)); const top=new THREE.Mesh(roofGeo,roof); top.rotation.y=Math.PI/4; top.scale.set(4,2,4); top.position.set(hx,3.7,z); top.castShadow=true; g.add(top);}
+    }
+  }
 
   const sleepers = new THREE.InstancedMesh(sleeperGeo, MAT.sleeper, 3 * SLEEPERS_PER_LANE);
   const m = new THREE.Matrix4();
@@ -1331,12 +1352,16 @@ function updateHud() {
   updateLandscape(G.score);
 
   const hud = document.getElementById('road-hud');
-  const status = roadStatus() + ' · ' + missionText();
+  const status = roadStatus();
+  document.getElementById('mission-hud').textContent = missionText();
+  document.getElementById('trust-meter').value = road.trust;
   if (hud && hud.textContent !== status) hud.textContent = status;
   if (G.score !== lastScore) ui.score.textContent = (lastScore = G.score);
   if (G.coins !== lastCoins) ui.coins.textContent = (lastCoins = G.coins);
 }
 
+const graphics = document.getElementById('graphics-quality');
+graphics.addEventListener('change',()=>{const high=graphics.value==='high';renderer.setPixelRatio(high?Math.min(devicePixelRatio,2):1);renderer.shadowMap.enabled=high;renderer.setSize(innerWidth,innerHeight);});
 const timer = new THREE.Timer();
 function frame(timestamp) {
   timer.update(timestamp);
