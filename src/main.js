@@ -238,14 +238,15 @@ function makeTile() {
   const ground = new THREE.Mesh(groundGeo, MAT.gravel);
   ground.receiveShadow = true;
   ground.material = terrainGrass;
+  ground.visible = false;
   ground.scale.x = 0.55;
   g.add(ground);
   const roadShadow = new THREE.Mesh(new THREE.PlaneGeometry(LANE_W * 3 + 0.6, TILE_LEN).rotateX(-Math.PI/2), new THREE.ShadowMaterial({opacity:0.28}));
   roadShadow.receiveShadow = true;
-  roadShadow.visible = false;
+  roadShadow.visible = true;
   g.add(roadShadow);
-  g.add(box(terrainRoad, LANE_W*3+1.2,0.05,TILE_LEN,0,0.035,0,false));
-  for(const side of [-1,1]) {
+  // Photographic road is visible through the shadow-only surface.
+  for(const side of []) {
     for(let j=0;j<2;j++) {
       const z=-TILE_LEN/2+8+j*18, x=side*(8+j*2);
       g.add(box(timber,0.42,4,0.42,x,2,z));
@@ -1326,16 +1327,16 @@ function animateRunner(dt, t) {
 
 function updateCamera(dt, t) {
   const tx = G.px * 0.85;
-  const ty = 3.6 + G.py * 0.65;
+  const ty = 2.25 + G.py * 0.45;
   camera.position.x += (tx - camera.position.x) * damp(8, dt);
   camera.position.y += (ty - camera.position.y) * damp(6, dt);
-  camera.position.z = G.pz + 8.5;
+  camera.position.z = G.pz + 7.5;
   if (G.shake > 0) {
     G.shake = Math.max(0, G.shake - dt);
     camera.position.x += (Math.random() - 0.5) * G.shake;
     camera.position.y += (Math.random() - 0.5) * G.shake;
   }
-  tmpLook.set(G.px, 1.15 + G.py * 0.55, G.pz - 5);
+  tmpLook.set(G.px, 2.05 + G.py * 0.45, G.pz - 12);
   backdrop.style.backgroundPosition = `${50 - camera.position.x * 1.5}% ${75 + Math.sin(-G.pz * 0.035) * 1.2}%`;
   camera.lookAt(tmpLook);
   const portraitBoost = camera.aspect < 1 ? (1 - camera.aspect) * 30 : 0; // wider view on phones
