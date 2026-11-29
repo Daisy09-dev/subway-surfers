@@ -871,7 +871,7 @@ function resetGame() {
   });
   bikeChaser.position.set(1.85,0,3.0);
   bikeChaser.visible = false;
-  resetMemeSprites();
+  closeLiveQuiz();
   runner.root.rotation.set(0, 0, 0);
   runner.root.position.set(0, 0, 0);
   runner.body.scale.set(1, 1, 1);
@@ -893,57 +893,74 @@ function startGame() {
 }
 
 
-// Quiz checkpoint: freeze gameplay until a choice is submitted.
-// The UI is deliberately separate from the 3D physics and spawning logic.
+// Live checkpoint: gameplay and music continue.
 let activeQuestion = null;
-function showQuiz() {
-  if (G.state !== 'playing') return;
-  G.state = 'quiz';
-  roadMusic.pause();
-
+let quizDeadline = 0;
+const memeVideo = document.createElement('video');
+memeVideo.src = './assets/quiz-meme.mp4';
+memeVideo.loop = true;
+memeVideo.muted = true;
+memeVideo.playsInline = true;
+memeVideo.preload = 'metadata';
+memeVideo.style.cssText = 'width:100%;max-height:110px;object-fit:contain;border-radius:8px';
+ui.quizQuestion.before(memeVideo);
+function closeLiveQuiz(){
+  activeQuestion = null;
+  quizDeadline = 0;
+  memeVideo.pause();
+  ui.quizOverlay.classList.add('hidden');
+}
+function showQuiz(){
+  if(G.state !== 'playing' || activeQuestion) return;
   activeScenario = G.quizCount % 2 === 0;
   activeQuestion = activeScenario ? scenarios[scenarioIndex++ % scenarios.length] : chooseQuestion(G.lastQuestionId, Math.random, selectedLevel);
   G.lastQuestionId = activeQuestion.id;
   G.quizCount++;
-  ui.quizTopic.textContent = selectedLevel.toUpperCase() + ' · ' + activeQuestion.topic;
-  ui.quizProgress.textContent = 'Checkpoint ' + G.quizCount + ' · ' + G.quizCorrect + ' correct';
+  quizDeadline = performance.now()+10000;
+  ui.quizTopic.textContent = 'ROAD CHALLENGE';
   ui.quizQuestion.textContent = activeQuestion.prompt;
   ui.quizFeedback.textContent = '';
   ui.quizNext.classList.add('hidden');
   ui.quizChoices.replaceChildren();
-  activeQuestion.choices.forEach((choice, index) => {
-    const button = document.createElement('button');
-    button.className = 'quiz-choice';
-    button.type = 'button';
-    button.textContent = String.fromCharCode(65 + index) + '. ' + choice;
-    button.addEventListener('click', () => answerQuiz(index), { once: true });
+  activeQuestion.choices.forEach((choice,index)=>{
+    const button=document.createElement('button');
+    button.className='quiz-choice';
+    button.type='button';
+    button.textContent=(index+1)+'. '+choice;
+    button.addEventListener('click',()=>answerQuiz(index));
     ui.quizChoices.append(button);
   });
   ui.quizOverlay.classList.remove('hidden');
-  ui.quizChoices.querySelector('button')?.focus();
+  memeVideo.currentTime=0;
+  memeVideo.play().catch(()=>{});
+  updateLiveQuiz();
 }
-function answerQuiz(index) {
-  if (G.state !== 'quiz' || !activeQuestion || !ui.quizNext.classList.contains('hidden')) return;
-  const result = activeScenario ? {correct:index === activeQuestion.answer, explanation:activeQuestion.explanation} : evaluateAnswer(activeQuestion, index);
-  road.answered++;
-  if (result.correct) { G.quizCorrect++; G.coins += 5; road.correct++; }
-  road.trust = Math.max(0, Math.min(100, road.trust + (result.correct ? 12 : -18)));
-  refreshRoute();
-  ui.quizFeedback.textContent = (result.correct ? 'Correct! +5 safety points. ' : 'Not quite. ') + result.explanation + ' · ' + roadStatus() + (road.route === 'high alert' ? ' · Enforcer alerted.' : road.route === 'safe route' ? ' · Upcoming rows have fewer hazards.' : '');
-  for (const button of ui.quizChoices.children) button.disabled = true;
-  ui.quizProgress.textContent = G.quizCorrect + ' / ' + G.quizCount + ' correct';
-  ui.quizNext.classList.remove('hidden');
-  ui.quizNext.focus();
+function updateLiveQuiz(){
+  if(!activeQuestion)return;
+  if(G.state!=='playing'){closeLiveQuiz();return;}
+  const remaining=Math.max(0,Math.ceil((quizDeadline-performance.now())/1000));
+  ui.quizProgress.textContent=remaining+'s remaining';
+  if(!remaining){road.answered++;road.trust=Math.max(0,road.trust-18);refreshRoute();closeLiveQuiz();}
 }
-ui.quizNext.addEventListener('click', () => {
-  if (G.state !== 'quiz' || ui.quizNext.classList.contains('hidden')) return;
-  activeQuestion = null;
-  ui.quizOverlay.classList.add('hidden');
-  G.state = 'playing';
-  roadMusic.resume();
+function answerQuiz(index){
+  if(G.state!=='playing'||!activeQuestion||performance.now()>=quizDeadline)return;
+  const button=ui.quizChoices.children[index];
+  if(!button||button.disabled)return;
+  const result=activeScenario?{correct:index===activeQuestion.answer}:evaluateAnswer(activeQuestion,index);
+  if(result.correct){
+    road.answered++;road.correct++;G.quizCorrect++;G.coins+=5;
+    road.trust=Math.min(100,road.trust+12);refreshRoute();closeLiveQuiz();
+  }else{
+    road.trust=Math.max(0,road.trust-18);refreshRoute();
+    button.disabled=true;ui.quizFeedback.textContent='Try again!';
+  }
+}
+window.addEventListener('keydown',e=>{
+  if(activeQuestion && /^Digit[1-4]$/.test(e.code)&&!e.repeat){e.preventDefault();answerQuiz(Number(e.code.slice(-1))-1);}
 });
-
+ 
 function gameOver() {
+  closeLiveQuiz();
   roadMusic.pause();
   playMemeGameOver();
   G.state = 'over';
@@ -1289,10 +1306,9 @@ function updatePlaying(dt) {
   }
 
   G.score = Math.floor(-G.pz);
-  if (G.score >= G.nextQuizScore) {
+  if (!activeQuestion && G.score >= G.nextQuizScore) {
     G.nextQuizScore += LEVELS[selectedLevel].quizInterval;
     showQuiz();
-    return;
   }
   spawnAhead();
   recycle();
@@ -1430,7 +1446,7 @@ function frame(timestamp) {
   for (const c of coins) if (!c.taken && G.state !== 'quiz') c.mesh.rotation.y += dt * 3;
   animateRunner(dt, t);
   updateBikeChaser(dt, t);
-  updateMemeSprites(dt,t);
+  updateLiveQuiz();
   updateMultiplayer(t);
   updateCamera(dt, t);
   updateHud();
