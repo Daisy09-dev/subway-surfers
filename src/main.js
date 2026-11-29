@@ -254,6 +254,14 @@ const sleeperGeo = new THREE.BoxGeometry(1.9, 0.1, 0.35);
 const groundGeo = new THREE.PlaneGeometry(70, TILE_LEN).rotateX(-Math.PI / 2);
 const tiles = [];
 const terrainRoad = std({map:gravelTex,color:0xb39a73,roughness:1});
+const roadSurface = canvasTexture(512,512,(ctx,w,h)=>{
+ ctx.fillStyle='#777777';ctx.fillRect(0,0,w,h);
+ for(let i=0;i<24000;i++){const v=65+Math.floor(Math.random()*95);ctx.fillStyle='rgb('+v+','+v+','+v+')';ctx.fillRect(Math.random()*w,Math.random()*h,2,2);}
+},2,8);
+const movingRoad = std({map:roadSurface,color:0x77736c,roughness:0.85});
+const lanePaint=std({color:0xe4ded0,roughness:0.9});
+const poleMat=std({color:0x494747,roughness:0.7});
+const lampMat=std({color:0xffdc98,emissive:0xffb34d,emissiveIntensity:1.3});
 const terrainGrass = std({color:0x657747,roughness:1});
 const timber = std({color:0x806044,roughness:1});
 const roof = std({color:0x554437,roughness:1});
@@ -273,7 +281,21 @@ function makeTile() {
   roadShadow.receiveShadow = true;
   roadShadow.visible = true;
   g.add(roadShadow);
-  // Photographic road is visible through the shadow-only surface.
+  const surface=new THREE.Mesh(new THREE.PlaneGeometry(LANE_W*3+0.6,TILE_LEN).rotateX(-Math.PI/2),movingRoad);
+  surface.position.y=-0.015;surface.receiveShadow=true;g.add(surface);
+  const markings=new THREE.Group();g.add(markings);
+  for(let z=-TILE_LEN/2+2;z<TILE_LEN/2-1;z+=6)for(const x of [-LANE_W/2,LANE_W/2])markings.add(box(lanePaint,0.10,0.025,2.5,x,0.012,z,false));
+  const rural=new THREE.Group(),urban=new THREE.Group();g.add(rural,urban);
+  for(const side of [-1,1])for(let z=-TILE_LEN/2+5;z<TILE_LEN/2;z+=12){
+    const x=side*(LANE_W*1.5+1.4);
+    urban.add(box(poleMat,0.12,5.2,0.12,x,2.6,z,false));
+    urban.add(box(poleMat,0.9,0.10,0.12,x-side*0.4,5.1,z,false));
+    urban.add(box(lampMat,0.45,0.13,0.25,x-side*0.85,5.05,z,false));
+    const trunk=box(timber,0.24,3.6,0.24,x+side*1.5,1.8,z,false);rural.add(trunk);
+    const crown=new THREE.Mesh(crownGeo,leaves);crown.position.set(x+side*1.5,4,z);crown.scale.set(1.4,1.1,1.4);rural.add(crown);
+    rural.add(box(timber,0.12,0.85,0.12,x,0.42,z,false));
+  }
+  g.userData.scenery={rural,urban,markings};
   for(const side of []) {
     for(let j=0;j<2;j++) {
       const z=-TILE_LEN/2+8+j*18, x=side*(8+j*2);
@@ -1412,7 +1434,16 @@ function frame(timestamp) {
   updateMultiplayer(t);
   updateCamera(dt, t);
   updateHud();
-  drawRoadFlow(-G.pz);
+  // Real world-space surfaces and recycled scenery replace screen-space strip scrolling.
+  roadFlow.style.display='none';
+  const chapter=Math.max(0,landscapeIndex);
+  movingRoad.color.setHex([0x77736c,0x927251,0x343b43,0x99958b][chapter]);
+  movingRoad.roughness=chapter===2?0.35:0.85;
+  for(const tile of tiles){
+    const scenery=tile.userData.scenery;
+    if(scenery){scenery.rural.visible=chapter===1||chapter===3;scenery.urban.visible=chapter===0||chapter===2;scenery.markings.visible=chapter!==1;}
+    for(const building of tile.userData.buildings||[])building.visible=chapter===2;
+  }
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
