@@ -74,7 +74,7 @@ function weighted(weights) {
 // =====================================================================
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 3));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -95,7 +95,7 @@ const backdrop = document.createElement('div');
 Object.assign(backdrop.style,{position:'fixed',inset:'0',backgroundSize:'cover',backgroundRepeat:'no-repeat',backgroundPosition:'50% 75%',backgroundColor:'#9fd8ff',pointerEvents:'none'});
 backdrop.style.transform = 'none';
 canvas.before(backdrop);
-Object.assign(canvas.style,{position:'fixed',inset:'0',background:'transparent'});
+Object.assign(canvas.style,{position:'fixed',inset:'0',background:'transparent',zIndex:'1'});
 let landscapeIndex = -1;
 function updateLandscape(score) {
  const i = Math.floor(score / 250) % landscapes.length;
@@ -1274,6 +1274,8 @@ function recycle() {
 
 function animateRunner(dt, t) {
   const r = runner;
+  r.root.visible = true;
+  r.body.visible = !glb;
   r.root.position.set(G.px, G.py, G.pz);
   const rolling = G.rollTimer > 0;
   const k = damp(18, dt);
@@ -1327,20 +1329,20 @@ function animateRunner(dt, t) {
 
 function updateCamera(dt, t) {
   const tx = G.px * 0.85;
-  const ty = 2.5 + G.py * 0.45;
+  const ty = 3.6 + G.py * 0.65;
   camera.position.x += (tx - camera.position.x) * damp(8, dt);
   camera.position.y += (ty - camera.position.y) * damp(6, dt);
-  camera.position.z = G.pz + 6.4;
+  camera.position.z = G.pz + 8.5;
   if (G.shake > 0) {
     G.shake = Math.max(0, G.shake - dt);
     camera.position.x += (Math.random() - 0.5) * G.shake;
     camera.position.y += (Math.random() - 0.5) * G.shake;
   }
-  tmpLook.set(camera.position.x * 0.65, 1.65 + G.py * 0.3, G.pz - 12);
+  tmpLook.set(G.px, 1.15 + G.py * 0.55, G.pz - 5);
   backdrop.style.backgroundPosition = `${50 - camera.position.x * 1.5}% ${75 + Math.sin(-G.pz * 0.035) * 1.2}%`;
   camera.lookAt(tmpLook);
   const portraitBoost = camera.aspect < 1 ? (1 - camera.aspect) * 30 : 0; // wider view on phones
-  const fov = 58 + portraitBoost;
+  const fov = 64 + portraitBoost;
   if (Math.abs(camera.fov - fov) > 0.05) {
     camera.fov = fov;
     camera.updateProjectionMatrix();
